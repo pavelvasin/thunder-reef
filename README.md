@@ -2,7 +2,7 @@
 
 **English** · [Русский](README.ru.md)
 
-Defend a lighthouse against a fleet in this single-player coastal siege. Close the gaps in your walls, line up your cannons and sink the flagship in the final wave. Have stone and time to spare? Enclose a watchtower to earn another cannon.
+Defend a lighthouse across eight coasts in this single-player siege game. Fit falling tetrominoes into broken walls, enclose watchtowers to earn more cannons and lead your shots against moving ships.
 
 **[Play in your browser](https://pavelvasin.github.io/thunder-reef/)** · [Download for Mac with Apple silicon](https://github.com/pavelvasin/thunder-reef/releases/latest/download/ThunderReef-macOS-arm64.zip) · [Download the browser game and source](https://github.com/pavelvasin/thunder-reef/archive/refs/heads/main.zip) · [Listen to the soundtrack and effects](docs/reef-preview.m4a)
 
@@ -18,36 +18,46 @@ Defend a lighthouse against a fleet in this single-player coastal siege. Close t
 
 **Language and saves** — English is the default. Switch between EN and RU in the main menu or settings. The game stores your language, settings, high scores and one run locally when `localStorage` is available. The app and browser keep separate saves. Starting a new coast replaces your current run.
 
+**Version 1.1.0** expands the board to 24 × 19 cells. Runs from version 1.0 cannot be resumed on the larger board. Your language choice carries over.
+
+## Campaigns
+
+| Campaign | Coasts in order | Waves per coast |
+| --- | --- | --- |
+| Demo Campaign · Easy | Amber Bay, Frostholm Island, Cinder Gulf | 3, 3, 4 |
+| Storm Campaign · Advanced | Cape Saffron, Coral Delta, Jade Cliffs, Amethyst Steps, Storm’s End | 4, 5, 5, 6, 6 |
+
+Start a campaign on its first coast and continue after each victory to add up your score. Each coast starts with fresh upgrades and has its own high score. Pick any coast directly to practise.
+
+![Campaign selection](docs/coasts.png)
+
 ## Your first wave
 
-1. Pick **Amber Bay**. Click the upper of the two glowing squares in the right wall to place the starting vertical piece. The first repair timer waits for your first successful move.
-2. Turquoise squares show protected ground. You can extend the walls around a watchtower or move on to cannons. Only new wall sections cost stone.
-3. Click free squares inside the walls to place cannons. Start the battle at any time to let the game position the rest.
-4. Hold the left mouse button over a sail to fire. The bars beneath your cannons show when they can fire again. Save lightning for a cluster of ships.
-5. Each surviving ship costs the lighthouse one life. Choose an upgrade between waves, then repair the walls before time runs out. To win, keep the light burning and sink the flagship.
+1. Start the **Demo Campaign** in **Amber Bay**. Click the golden gap to drop the first vertical piece into the wall. All seven tetrominoes have four squares. You can overlap existing walls and pay only for new blocks.
+2. Close the wall around the lighthouse. The protected ground turns turquoise. If you have time, loop the wall around a watchtower to earn an extra cannon.
+3. Click protected tiles to place cannons. Choose **To Battle** to deploy any remaining guns automatically.
+4. Watch a ship move and check **Flight time**. Click once where you expect the ship to be when the ball lands. A distant shot arcs higher and takes longer. Each gun reloads separately. If ships bunch up, strike them with lightning.
+5. Each ship that gets through costs one life. Pick an upgrade between waves and repair the walls before the timer runs out. To win the coast, keep the lighthouse standing and sink the purple flagship in the final wave.
+
+In the **Storm Campaign**, orange ships fire incendiary rounds. Each impact can leave a burning tile where a wall stood. Build around it during the next repair phase. It cools when battle resumes.
+
+![Two burning gaps on Amethyst Steps during repairs](docs/repair.png)
+
+## Controls
 
 | Control | Action |
 | --- | --- |
-| Left click | Place a wall piece or cannon. Hold to fire in battle. |
-| 1–4 | Choose a wall shape |
-| R or right click | Rotate a wall piece |
+| Mouse or ← → | Steer the falling piece |
+| R, ↑ or right click | Rotate the piece |
+| Hold ↓ | Speed up the fall |
+| Left click below the piece / Space | Drop to that row / place at the current height |
+| X | Skip the current piece |
 | Z | Undo the last wall or cannon placement in this phase |
 | Enter | Advance to cannon placement or start the battle |
+| Left click during deployment or battle | Place one cannon or fire one shot |
 | Space or right click in battle | Call down lightning |
 | Esc | Pause or go back |
 | F / M | Toggle fullscreen / sound |
-
-## Three coasts
-
-Amber Bay has room to expand inland. On Frostholm Island, ice and cliffs limit your building space on all sides. In Cinder Gulf, enemy ships sail between the two headlands and attack the narrowest part of your defenses.
-
-| Coast | Difficulty | Waves | Repair time | Flagship HP | Local conditions |
-| --- | --- | ---: | ---: | ---: | --- |
-| Amber Bay | Easy | 4 | 36 s | 10 | One gap in the starting wall |
-| Frostholm Island | Medium | 5 | 29 s | 14 | Cannons take 15% longer to reload |
-| Cinder Gulf | Hard | 6 | 24 s | 18 | The fleet fires 20% more often |
-
-![Choose between an open coastline, a frozen island and a volcanic gulf](docs/coasts.png)
 
 ## Build and test
 
@@ -57,7 +67,7 @@ To build the [Swift and WebKit app](mac/) for your Mac, install Apple’s Comman
 ./mac/build.sh "$PWD/Thunder Reef.app"
 ```
 
-To test the [game rules](src/game.js), including full runs on all three coasts, use Node.js 22 or later.
+To test [construction](src/game.js), [naval combat](src/combat.js) and the campaigns, use Node.js 22 or later.
 
 ```sh
 node --test tests/*.test.js

@@ -4,24 +4,27 @@
   const hud=document.querySelector('#hud'), layer=document.querySelector('#layer');
   const toast=document.querySelector('#toast');
   const {Siege,maps,cellAt}=Reef, view=ReefView, ui=ReefUI, sound=ReefAudio;
-  const prefix='thunderreef-1-';
-  function read(k) {try{return localStorage.getItem(prefix+k);}catch{return null;}}
+  // Keep preferences and records, but leave the old 18 × 14 save untouched.
+  const key=k=>(k==='save'?'thunderreef-2-':'thunderreef-1-')+k;
+  function read(k) {try{return localStorage.getItem(key(k));}catch{return null;}}
   function write(k,v) {
-    try{if(v==null)localStorage.removeItem(prefix+k);else localStorage.setItem(prefix+k,v);}
+    try{if(v==null)localStorage.removeItem(key(k));else localStorage.setItem(key(k),v);}
     catch{if(k==='save' && !storageWarning){storageWarning=true;say('Игра сохранится только до закрытия окна');}}
   }
   function loadSave(){
     try{const data=read('save');return data?Siege.restore(data):null;}
     catch{write('save',null);return null;}
   }
+  let storageWarning=false;
   let saved=loadSave(), game=null, mode='home', previous='', history=[], scale=1;
-  let full=false, aim=null, pressed=false, message=0, storageWarning=false, lastSave=0, lastTime=0;
+  let full=false, aim=null, fast=false, message=0, lastSave=0, lastTime=0;
   const settings={
     lang:read('lang')==='ru'?'ru':'en',
     volume:read('volume')===null ? .5 : Math.min(1,Math.max(0,Number(read('volume'))||0)),
     calm:read('calm')===null?matchMedia('(prefers-reduced-motion: reduce)').matches:read('calm')==='true'
   };
   const records=maps.map((_,i)=>Math.max(0,Number(read('best'+i))||0));
+  const cleared=maps.map((_,i)=>read('clear'+i)==='1');
   let oldVolume=settings.volume||.5;
   sound.setVolume(settings.volume);
   stage.classList.toggle('reduced',settings.calm);
@@ -48,8 +51,12 @@
   function save(){
     if(!game)return;
     if(['lost','won'].includes(game.phase)){
-      saved=null;
-      write('save',null);
+      if(game.phase==='won'){
+        cleared[game.map]=true;
+        write('clear'+game.map,'1');
+      }
+      saved=game.nextStage();
+      write('save',saved?.snapshot());
       if(game.score>records[game.map]){
         records[game.map]=game.score;
         write('best'+game.map,String(game.score));
@@ -63,10 +70,10 @@
   function layout(){
     const showHUD=game && ['build','arm','battle'].includes(game.phase);
     hud.innerHTML=showHUD?ui.hud(game,settings,full):'';
-    if(showHUD)ui.update(game);
+    if(showHUD)ui.update(game,aim);
     hud.inert=!!mode;
-    layer.innerHTML=ui.screen(mode,game,saved,settings,records,full);
-    if(mode==='maps')ui.illustrations();
+    layer.innerHTML=ui.screen(mode,game,saved,settings,records,full,cleared);
+    if(['maps','coasts0','coasts1'].includes(mode))ui.illustrations();
     stage.classList.toggle('home',!game);
     stage.style.backgroundImage='url("assets/'+(game?game.config.art:'title')+'.png")';
     scene.style.cursor='default';
@@ -74,7 +81,7 @@
   function screen(next,remember=false){
     if(remember)history.push(mode);
     mode=next;
-    pressed=false;aim=null;
+    fast=false;aim=null;
     toast.classList.remove('visible');
     sound.scene(game && !mode?(game.phase==='battle'?'battle':'build'):'menu');
     layout();
@@ -146,11 +153,14 @@
       if(game)save();screen(a,true);return;
     }
     if(a==='resume' && saved){start(saved);return;}
-    if(/^map[0-2]$/.test(a)){start(new Siege(+a[3]));return;}
+    if(/^campaign[01]$/.test(a)){screen('coasts'+a.slice(-1),true);return;}
+    if(/^map[0-7]$/.test(a)){start(new Siege(+a[3]));return;}
+    if(a==='next' && game?.phase==='won' && saved){start(saved);return;}
     if(!game)return;
     if(a.startsWith('upgrade-'))game.choose(a.slice(8));
     else if(mode)return;
-    else if(a.startsWith('piece'))game.select(+a.slice(5));
+    else if(a==='skip')game.skip();
+    else if(a==='lock')say(game.lock());
     else if(a==='arm')game.arm();
     else if(a==='battle')game.battle();
     else if(a==='undo')game.undo();
@@ -161,6 +171,10 @@
   function pointer(e){
     const box=scene.getBoundingClientRect();
     aim={x:(e.clientX-box.left)/scale,y:(e.clientY-box.top)/scale};
+    if(game?.phase==='build'){
+      const pos=cellAt(aim.x,aim.y);
+      if(Reef.valid(...pos))game.steer(pos[0]);
+    }
     scene.style.cursor=game?.phase==='battle'&&game.canAim(aim.x,aim.y)?'none':'default';
   }
   document.addEventListener('click',e=>{
@@ -179,9 +193,8 @@
   });
   scene.addEventListener('contextmenu',e=>e.preventDefault());
   scene.addEventListener('pointermove',e=>{if(game&&!mode)pointer(e);});
-  scene.addEventListener('pointerleave',()=>{pressed=false;aim=null;});
-  window.addEventListener('pointerup',()=>{pressed=false;});
-  window.addEventListener('pointercancel',()=>{pressed=false;aim=null;});
+  scene.addEventListener('pointerleave',()=>{aim=null;});
+  window.addEventListener('pointercancel',()=>{aim=null;});
   scene.addEventListener('pointerdown',e=>{
     if(!game || mode)return;
     e.preventDefault();pointer(e);sound.unlock();
@@ -189,16 +202,16 @@
     if(e.button!==0)return;
     if(game.phase==='battle'){
       if(!game.canAim(aim.x,aim.y)){say('Цельтесь в корабли справа');return;}
-      pressed=true;game.fire(aim.x,aim.y);processEvents();
+      if(game.fire(aim.x,aim.y)){processEvents();save();}
     }else{
       const pos=cellAt(aim.x,aim.y);
-      const err=game.phase==='build'?game.build(...pos):game.mount(...pos);
+      const err=game.phase==='build'?game.build(Reef.valid(...pos)?game.column:pos[0],pos[1]):game.mount(...pos);
       if(err){say(err);sound.play('error');}
       else {toast.classList.remove('visible');refresh();}
     }
   });
   window.addEventListener('keydown',e=>{
-    if(e.metaKey || e.altKey || e.ctrlKey || e.repeat)return;
+    if(e.metaKey || e.altKey || e.ctrlKey || (e.repeat && !['ArrowLeft','ArrowRight'].includes(e.code)))return;
     sound.unlock();
     if(e.code==='Escape'){e.preventDefault();back();return;}
     if(e.target.matches('input'))return;
@@ -208,13 +221,22 @@
       if(mode==='home' && e.code==='Enter' && !e.target.matches('button'))act(saved?'resume':'maps');
       return;
     }
-    const commands={KeyP:'pause',KeyR:'rotate',KeyZ:'undo',Digit1:'piece0',Digit2:'piece1',Digit3:'piece2',Digit4:'piece3'};
+    if(game.phase==='build'){
+      if(e.code==='ArrowLeft' || e.code==='ArrowRight'){
+        e.preventDefault();aim=null;
+        game.steer(game.column+(e.code==='ArrowLeft'?-1:1));return;
+      }
+      if(e.code==='ArrowDown'){e.preventDefault();fast=true;return;}
+      if(e.code==='Space'){e.preventDefault();act('lock');return;}
+    }
+    const commands={KeyP:'pause',KeyR:'rotate',ArrowUp:'rotate',KeyZ:'undo',KeyX:'skip'};
     if(e.code==='Space' && game.phase==='battle'){e.preventDefault();act('bolt');}
     else if(e.code==='Enter' && !e.target.matches('button')){
       if(game.phase==='build' && game.secure)act('arm');
       else if(game.phase==='arm')act('battle');
     } else if(commands[e.code])act(commands[e.code]);
   });
+  window.addEventListener('keyup',e=>{if(e.code==='ArrowDown')fast=false;});
   const suspend=()=>{if(game&&!mode){save();screen('pause',true);}};
   window.addEventListener('blur',suspend);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();lastTime=0;});
@@ -228,11 +250,13 @@
     const dt=lastTime?Math.min(.12,(now-lastTime)/1000):0;
     lastTime=now;
     if(game && !mode){
-      if(pressed && aim && game.phase==='battle')game.fire(aim.x,aim.y);
-      game.tick(dt);
-      processEvents();phaseChange();
+      const serial=game.serial, opening=game.phase==='build' && game.opening;
+      game.tick(dt,fast);
+      processEvents();
+      if(previous!==game.phase)phaseChange();
+      else if(serial!==game.serial || (opening && !game.opening)){layout();save();}
       if(!mode){
-        ui.update(game);
+        ui.update(game,aim);
         if(now-lastSave>1400)save();
       }
     }

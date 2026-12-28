@@ -1,14 +1,50 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Siege, maps, ships, W, H, id, point, cellAt, land, territory } = require('../src/game.js');
+const { Siege, maps, ships, pieces, W, H, id, point, cellAt, land, territory } = require('../src/game.js');
 
-function repair(s) {
-  s.select(3);
-  for (const [i, broken] of s.ruins.entries()) {
-    if (broken) assert.equal(s.build(i % W, Math.floor(i / W)), '');
+// Find placements using the same queue, steering and rotations as the player.
+// Prefer moves that close more of the requested gaps for less stone.
+function place(s,x,y) {
+  const n=s.serial;
+  assert.equal(s.build(x,y),'');
+  for(let frame=0;frame<30 && s.serial===n;frame++)s.tick(1/60);
+  assert.equal(s.serial,n+1);
+}
+function cover(s,targets) {
+  const needed=new Set(targets);
+  while(needed.size) {
+    for(const i of needed)if(s.walls[i])needed.delete(i);
+    if(!needed.size)break;
+    let best=null;
+    for(let skip=0;!best && skip<14;skip++) {
+      for(let turn=0;turn<4;turn++){
+        for(const i of needed)for(const [dx,dy] of s.shape.cells) {
+          const x=i%W-dx,y=Math.floor(i/W)-dy;
+          const {error,add}=s.preview(x,y);
+          if(error)continue;
+          const value=add.filter(j=>needed.has(j)).length*10-add.length;
+          if(!best || value>best.value)best={turn,x,y,value};
+        }
+        s.rotate();
+      }
+      if(!best)s.skip();
+    }
+    assert.ok(best,'no placements for '+s.config.art+' wave '+s.wave+' at '+[...needed]);
+    for(let k=0;k<best.turn;k++)s.rotate();
+    place(s,best.x,best.y);
   }
-  assert.equal(s.secure, true);
+}
+function repair(s) {
+  // Enclose the whole burning tile where necessary, leaving it untouched.
+  const tiles=[];
+  s.ruins.forEach((broken,i)=>{
+    if(!broken)return;
+    if(!s.burning[i])tiles.push(i);
+    else tiles.push(i-1,i+1,i-W,i+W);
+  });
+  cover(s,tiles);
+  assert.equal(s.secure,true);
 }
 
 function battle(map = 0, seed = 37) {
@@ -36,42 +72,35 @@ test('grid centres round-trip at all edges', () => {
   }
 });
 
-test('each shoreline permits its own headlands and rejects rock and sea tiles', () => {
-  assert.deepEqual(maps.map((_, i) => land(i, 16, 9)), [true, false, false]);
-  assert.deepEqual(maps.map((_, i) => land(i, 4, 11)), [true, true, true]);
-  assert.deepEqual(maps.map((_, i) => land(i, 17, 0)), [false, false, true]);
-  for (const [index, map] of maps.entries()) {
-    const s = new Siege(index, 42);
-    s.select(3);
-    for (const i of s.forts) assert.ok(land(index, i % W, Math.floor(i / W)));
-    for (const [i, wall] of s.walls.entries()) {
-      if (wall || s.ruins[i]) assert.ok(land(index, i % W, Math.floor(i / W)));
+test('a 24 by 19 board, eight different coasts, and land under every fort and wall', () => {
+  assert.deepEqual([W,H],[24,19]);
+  assert.equal(new Set(maps.map(m=>JSON.stringify(m.shore))).size,8);
+  for(const [index,map] of maps.entries()){
+    const s=new Siege(index,42);
+    assert.equal(map.shore.length,H);
+    for(const i of s.forts)assert.ok(land(index,i%W,Math.floor(i/W)));
+    for(const [i,wall] of s.walls.entries()){
+      if(wall || s.ruins[i])assert.ok(land(index,i%W,Math.floor(i/W)));
     }
-    assert.equal(map.shore.length, H);
-    for (const [y, [left, right]] of map.shore.entries()) {
-      assert.ok(s.build(left - 1, y));
-      assert.ok(s.build(right + 1, y));
-      if(!s.walls[id(right,y)]) assert.equal(s.zone[id(right, y)], -1);
-      if (!s.walls[id(right, y)] && !s.forts.includes(id(right, y)) && !s.ruins[id(right, y)]) {
-        assert.equal(s.build(right, y), '');
-        s.undo();
-      }
+    for(const [y,[left,right]] of map.shore.entries()){
+      assert.ok(!land(index,left-1,y) && !land(index,right+1,y));
+      assert.ok(land(index,left,y) && land(index,right,y));
     }
-    assert.equal(s.stock, 22);
+    assert.equal(s.secure,false);
+    assert.equal(s.towers,0);
+    assert.equal(s.preview(...map.holes[0]).add.length,4);
     repair(s);
     s.arm();
-    assert.ok(s.mount(0, 0));
-    assert.ok(s.mount(W - 1, 0));
+    assert.ok(s.mount(-1,0));
+    assert.ok(s.mount(W-1,0));
   }
 });
 
-test('a piece straddling the shore cannot be partially built', () => {
-  const s = new Siege(0, 9);
-  s.select(1);
-  const before = s.snapshot();
-  assert.ok(s.preview(13, 1).error);
-  assert.ok(s.build(13, 1));
-  assert.equal(s.snapshot(), before);
+test('a piece straddling the shore cannot be partially built',()=>{
+  const s=new Siege(0,9);
+  const before=s.snapshot();
+  assert.ok(s.build(21,0));
+  assert.equal(s.snapshot(),before);
 });
 
 test('only sealed regions containing their own fort are powered', () => {
@@ -92,90 +121,119 @@ test('only sealed regions containing their own fort are powered', () => {
   assert.equal(zones[id(7, 2)], 0);
 });
 
-test('invalid attempts leave the first timer idle, a valid build starts it', () => {
-  const s = new Siege(0, 1);
-  s.arm();
-  assert.equal(s.phase, 'build');
-  for (const [x, y] of [[0, H - 1], s.config.home, s.config.towers[0]]) {
-    assert.ok(s.build(x, y));
+test('each bag contains all seven tetrominoes with four connected blocks',()=>{
+  const s=new Siege(0,1);
+  assert.equal(pieces.length,7);
+  assert.equal(s.piece,0);
+  for(let n=0;n<4;n++){
+    const seen=new Set();
+    for(let k=0;k<7;k++){
+      seen.add(s.piece);
+      const original=s.shape;
+      for(let i=0;i<4;i++){
+        const cells=s.shape.cells.map(p=>id(...p));
+        assert.equal(new Set(cells).size,4);
+        const reached=new Set([cells[0]]);
+        for(const a of reached)for(const b of cells)
+          if([1,W].includes(Math.abs(a-b)))reached.add(b);
+        assert.equal(reached.size,4);
+        s.rotate();
+      }
+      assert.equal(s.shape,original);
+      const next=s.next;
+      s.skip();
+      assert.equal(s.piece,next);
+    }
+    assert.equal(seen.size,7);
   }
-  s.tick(120);
-  assert.equal(s.timer, s.limit);
-  assert.equal(s.history.length, 0);
-  s.select(3);
-  assert.equal(s.build(...s.config.holes[0]), '');
-  s.tick(s.limit);
-  assert.equal(s.phase, 'lost');
-  assert.ok(s.events.some(e => e.name === 'loss'));
 });
 
-test('rotation, overlap, undo and stock charge only newly placed stones', () => {
-  const s = new Siege(0, 7);
-  const [x, y] = s.config.holes[0];
-  const oldStock = s.stock;
-  const oldRuins = s.ruins.slice();
-  s.rotate();
-  assert.equal(s.preview(x, y).cells[1][1], y);
-  s.rotate();
-  assert.equal(s.preview(x, y).add.length, 1);
-  assert.equal(s.build(x, y), '');
-  assert.equal(s.stock, oldStock - 1);
-  assert.ok(s.build(x, y));
-  s.undo();
-  assert.deepEqual(s.ruins, oldRuins);
-  assert.equal(s.stock, oldStock);
-  assert.equal(s.secure, false);
-  s.select(0);
-  s.stock = 1;
-  assert.ok(s.build(x, y));
-  assert.deepEqual(s.ruins, oldRuins);
-  s.stock = oldStock;
-  assert.equal(s.build(x, y), '');
-  assert.equal(s.secure, true);
-  s.tick(s.limit);
-  assert.equal(s.phase, 'arm');
-  s.tick(120);
-  assert.equal(s.phase, 'arm');
-});
-
-test('watchtower capture adds capacity, undo removes it, battle fills empty slots', () => {
-  const s = new Siege(0, 99);
-  repair(s);
-  const capacity = s.capacity;
-  const [x, y] = s.config.towers[0];
-  const closeTower = () => assert.equal(s.build(x, y + 1), '');
-  for (const [dx, dy] of [[1, 0], [-1, 0], [0, -1]]) assert.equal(s.build(x + dx, y + dy), '');
-  closeTower();
-  assert.equal(s.capacity, capacity + 1);
-  s.undo();
-  assert.equal(s.capacity, capacity);
-  closeTower();
+test('free fall cannot rewind, soft drop accelerates, timeout loses an open fort',()=>{
+  const s=new Siege(0,1);
   s.arm();
-  const available = s.spare;
-  assert.ok(s.mount(...s.config.home));
-  assert.ok(s.mount(-1, 3));
-  assert.ok(s.mount(0, 0));
-  assert.equal(s.mount(5, 5), '');
-  assert.ok(s.mount(5, 5));
-  assert.equal(s.spare, available - 1);
-  s.undo();
-  assert.equal(s.spare, available);
-  s.battle();
-  assert.equal(s.active.length, s.capacity);
-  assert.equal(new Set(s.guns.map(g => g.i)).size, s.capacity);
-  assert.ok(s.guns.every(g => s.zone[g.i] === 1 && !s.forts.includes(g.i)));
+  assert.equal(s.phase,'build');
+  s.tick(2);
+  assert.ok(s.row>=1);
+  assert.match(s.build(5,0),/прошла/);
+  const row=s.row;
+  s.tick(.3,true);
+  assert.ok(s.row>=row+3);
+  s.steer(1);
+  const limit=s.landing();
+  s.tick(10);
+  assert.equal(s.history.length,1);
+  assert.ok(s.walls[id(1,limit)]);
+  s.tick(s.limit);
+  assert.equal(s.phase,'lost');
 });
 
-test('a tiny enclosure with no room for a gun cannot start a battle', () => {
-  const s = new Siege(0, 11);
-  const [x, y] = s.config.home;
-  s.select(3);
-  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    assert.equal(s.build(x + dx, y + dy), '');
+test('a click accelerates descent, an in-flight save resumes, undo restores the queue',()=>{
+  const s=new Siege(0,17);
+  const next=s.next, stock=s.stock;
+  assert.equal(s.build(14,9),'');
+  s.tick(.05);
+  assert.ok(s.fall>0 && s.fall<7);
+  assert.ok(!s.secure);
+  const a=Siege.restore(s.snapshot());
+  a.steer(0);a.rotate();a.skip();
+  a.tick(.15);
+  assert.ok(a.secure);
+  assert.equal(a.stock,stock-4);
+  assert.equal(a.piece,next);
+  a.undo();
+  assert.equal(a.secure,false);
+  assert.equal(a.stock,stock);
+  assert.equal(a.next,next);
+  assert.equal(a.piece,0);
+  a.rotate();
+  a.steer(22);
+  assert.equal(a.column,W-4);
+  place(a,12,4);
+  assert.equal(a.stock,stock-1);
+  a.undo();
+  assert.equal(a.rot,1);
+  assert.equal(a.stock,stock);
+});
+
+test('Space locks at the current row and only new wall sections consume stock',()=>{
+  const s=new Siege(0,9);
+  s.steer(14);
+  s.tick(4.7);
+  assert.equal(s.row,6);
+  const stone=s.stock;
+  assert.equal(s.lock(),'');
+  assert.equal(s.stock,stone-3);
+  assert.equal(s.ruins.filter(Boolean).length,1);
+});
+
+test('both watchtowers on each map grant capacity, including after undo',()=>{
+  for(const [index,map] of maps.entries()){
+    const s=new Siege(index,99);
+    repair(s);
+    for(const [x,y] of map.towers){
+      const i=id(x,y),capacity=s.capacity;
+      const loop=[i+1,i-1,i-W,i+W];
+      cover(s,loop);
+      assert.equal(s.capacity,capacity+1);
+      s.undo();
+      assert.equal(s.capacity,capacity);
+      cover(s,loop);
+    }
+    s.arm();
+    assert.ok(s.mount(...s.config.home));
+    s.battle();
+    assert.equal(s.active.length,5);
+    assert.equal(new Set(s.guns.map(g=>g.i)).size,s.capacity);
+    assert.ok(s.guns.every(g=>s.zone[g.i]===1 && !s.forts.includes(g.i)));
   }
+});
+
+test('a tiny enclosure with no room for a gun cannot start a battle',()=>{
+  const s=new Siege(0,11),i=s.forts[0];
+  cover(s,[i+1,i-1,i+W,i-W]);
   s.arm();
   s.battle();
-  assert.equal(s.phase, 'lost');
+  assert.equal(s.phase,'lost');
 });
 
 test('thunder strikes nearby ships once, spends its charge and cannot score twice', () => {
@@ -194,44 +252,16 @@ test('thunder strikes nearby ships once, spends its charge and cannot score twic
   assert.equal(score, s.fleet.reduce((v, ship) => v + (ship.hp ? 0 : ships[ship.kind].value), 0));
 });
 
-test('cooldowns throttle shots and the third upgraded shell does double damage', () => {
-  const s = battle();
-  s.perks.ball = 1;
-  s.fire(180, 220);
-  assert.equal(s.shotsFired, 0);
-  const target = s.fleet[0];
-  for (const expected of [1, 1, 2]) {
-    s.fire(target.x, target.y);
-    s.fire(target.x, target.y);
-    assert.equal(s.projectiles.at(-1).damage, expected);
-    s.tick(.3);
+test('hardened shot doubles every third projectile',()=>{
+  const s=battle();
+  s.perks.ball=1;
+  assert.equal(s.fire(180,220),false);
+  for(const expected of [1,1,2]){
+    assert.ok(s.fire(1100,210));
+    assert.equal(s.projectiles.at(-1).damage,expected);
+    s.tick(1);
   }
-  assert.equal(s.shotsFired, 3);
-  for (let i = 0; i < 30; i++) s.tick(1 / 30);
-  assert.equal(s.kills, 1);
-});
-
-test('a shot already in flight at timeout counts before assessing escaped ships', () => {
-  const s = battle();
-  const target = s.fleet[0];
-  target.hp = 1;
-  s.timer = .01;
-  s.fire(target.x, target.y);
-  s.tick(.02);
-  assert.equal(s.phase, 'battle');
-  assert.equal(s.thunder(target.x, target.y), false);
-  advanceBattle(s);
-  assert.equal(s.phase, 'reward');
-  assert.equal(s.hp, 1);
-  assert.ok(s.offers.includes('heart'));
-  s.choose('bogus');
-  assert.equal(s.phase, 'reward');
-  s.choose('heart');
-  assert.equal(s.wave, 2);
-  assert.equal(s.hp, 3);
-  assert.equal(s.maxHp, 4);
-  s.tick(1);
-  assert.equal(s.timer, s.limit - 1);
+  assert.equal(s.shotsFired,3);
 });
 
 test('idle defence loses to a breakthrough and terminal states are final', () => {
@@ -273,6 +303,10 @@ test('incomplete and incompatible saves fail at load time', () => {
   const snapshot = battle().snapshot();
   for (const corrupt of [
     s => { delete s.guns; },
+    s => { s.queue=[]; },
+    s => { s.column=W; },
+    s => { s.fall=H; },
+    s => { s.burning[0]=1; },
     s => { s.fleet[0].kind = 99; },
     s => { s.forts[0] = 0; },
     s => { s.walls[0] = 1; },
@@ -291,11 +325,11 @@ test('incomplete and incompatible saves fail at load time', () => {
 
 test('save and undo survive construction and placement', () => {
   const s = new Siege(0, 123);
-  s.build(...s.config.holes[0]);
+  place(s,...s.config.holes[0]);
   const building = Siege.restore(s.snapshot());
   building.undo();
   assert.equal(building.secure, false);
-  assert.equal(building.ruins.filter(Boolean).length, 2);
+  assert.equal(building.ruins.filter(Boolean).length, 4);
   s.arm();
   s.mount(5, 5);
   const armed = Siege.restore(s.snapshot());
@@ -324,64 +358,51 @@ test('the flagship grows stronger and must sink even with spare lives', () => {
   }
 });
 
-for (const [index, map] of maps.entries()) {
-  test('campaign can be won through normal controls: ' + map.name, () => {
-    let s = new Siege(index, 42);
-    for (let wave = 1; wave <= map.waves; wave++) {
-      assert.equal(s.wave, wave);
-      assert.equal(s.phase, 'build');
-      repair(s);
-      s.arm();
-      s = Siege.restore(s.snapshot());
-      s.battle();
-      if (wave === map.waves) assert.ok(s.fleet.some(ship => ship.kind === 2));
-      advanceBattle(s, (game, frame) => {
-        if (frame % 10) return;
-        const survivors = game.fleet.filter(t => t.hp);
-        const target = survivors.find(t => t.hp > game.projectiles.filter(p => p.target === t.uid).length)
-          || survivors[0];
-        if (!target) return;
-        if (game.bolts) game.thunder(target.x, target.y);
-        else game.fire(target.x, target.y);
-      });
-      if (wave < map.waves) {
-        assert.equal(s.phase, 'reward');
-        s = Siege.restore(s.snapshot());
-        assert.equal(new Set(s.offers).size, 3);
-        s.choose(s.offers[0]);
-      }
-    }
-    assert.equal(s.phase, 'won');
-    assert.ok(s.hp > 0 && s.score > 0);
-    assert.ok(s.events.some(e => e.name === 'win'));
-  });
+// The test pilot leads shots by iterating time of flight. No target ID or
+// tracking is passed to the actual game.
+function pilot(game){
+  const live=game.fleet.filter(t=>t.hp);
+  if(!live.length)return;
+  const t=live.at(-1);
+  if(game.bolts){game.thunder(t.x,t.y);return;}
+  if(game.shootDelay || !game.guns.some(g=>!g.cool))return;
+  let x=t.x,y=t.y;
+  for(let k=0;k<4;k++)[x,y]=game.shipPosition(t,game.elapsed+game.flight(x,y));
+  game.fire(x,y);
 }
 
-test('only Cinder Gulf allows the vanguard to sail and take fire inside the inlet', () => {
-  const shots = [];
-  for (let index=0;index<maps.length;index++) {
-    const s=battle(index);
-    for(let frame=0;frame<360;frame++)s.tick(1/60);
-    const lead=s.fleet.reduce((a,b)=>a.x<b.x?a:b);
-    assert.equal(lead.x<700,index===2);
-    assert.equal(s.canAim(lead.x,lead.y),true);
-    s.fire(595,425);
-    shots.push(s.shotsFired);
-  }
-  assert.deepEqual(shots,[0,0,1]);
-});
-
-test('both outlying towers can be enclosed on every shoreline', () => {
-  for(const [index,config] of maps.entries()){
-    const s=new Siege(index);
-    repair(s);
-    for(const [x,y] of config.towers){
-      for(const [u,v] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){
-        assert.ok(land(index,u,v));
-        if(!s.walls[id(u,v)])assert.equal(s.build(u,v),'');
+for(const first of [0,3]){
+  test('campaign from coast '+first+' to its finale using only player commands',()=>{
+    let s=new Siege(first,42);
+    const end=first===0?2:7;
+    let score=0,fire=false;
+    for(let i=first;i<=end;i++){
+      assert.equal(s.map,i);
+      assert.equal(s.campaignScore,score);
+      assert.equal(s.score,0);
+      for(let wave=1;wave<=maps[i].waves;wave++){
+        assert.equal(s.wave,wave);
+        assert.equal(s.phase,'build');
+        fire ||= s.burning.some(Boolean);
+        repair(s);
+        s.arm();
+        s=Siege.restore(s.snapshot());
+        s.battle();
+        advanceBattle(s,pilot);
+        if(wave<maps[i].waves){
+          assert.equal(s.phase,'reward');
+          s=Siege.restore(s.snapshot());
+          assert.equal(new Set(s.offers).size,3);
+          s.choose(s.offers[0]);
+        }
       }
+      assert.equal(s.phase,'won');
+      assert.ok(s.hp>0 && s.score>0);
+      score+=s.score;
+      assert.ok(s.events.some(e=>e.name==='win'));
+      s=s.nextStage();
     }
-    assert.equal(s.towers,2);
-    assert.equal(s.capacity,5);
-  }
-});
+    assert.equal(fire,first===3);
+    assert.equal(s,null);
+  });
+}

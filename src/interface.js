@@ -15,6 +15,7 @@
     coin:'M22 12a10 10 0 11-20 0 10 10 0 0120 0M12 6l5 6-5 6-5-6z',
     undo:'M9 5L3 11l6 6M3 11h11q7 0 7 7',
     rotate:'M20 5v6h-6M20 11a8 8 0 10-1.5 6',
+    skip:'M5 5l10 7-10 7z M19 5v14',
     clock:'M21 13a9 9 0 11-18 0 9 9 0 0118 0M12 8v5l3 2M10 1h4',
     bolt:'M14 2L4 14h7l-1 8 10-13h-7z',
     target:'M20 12a8 8 0 11-16 0 8 8 0 0116 0M2 12h5m10 0h5M12 2v5m0 10v5 M13 12a1 1 0 11-2 0 1 1 0 012 0',
@@ -58,30 +59,62 @@
       (saved?gold('resume',t('Continue','Продолжить'),'play')+btn('maps',t('New Game','Новая игра'),'swords'):gold('maps',t('Start Game','Начать игру'),'swords'))+
       btn('help',t('How to Play','Как играть'),'book')+'</nav></div>';
   }
-  function screen(mode,g,saved,settings,records,full){
+  const campaignName=(id,t)=>id?t('Storm Campaign','Штормовая кампания'):t('Demo Campaign','Демо-кампания');
+  const range=id=>id?[3,maps.length]:[0,3];
+  const art=(index,label,done=false)=>'<div class="art" style="background-image:url(assets/'+maps[index].art+'.png)">'+
+    '<canvas data-coast="'+index+'" width="800" height="450"></canvas>'+
+    (index>=3&&index%2?'<img class="fireship" alt="" src="assets/fireship.png">':'')+'<span class="tag">'+label+'</span>'+
+    (done?'<span class="cleared">'+done+'</span>':'')+'</div>';
+  function campaigns(t,cleared){
+    return '<div class="cards campaigns">'+[0,1].map(id=>{
+      const [start,end]=range(id);
+      const count=end-start,won=cleared.slice(start,end).filter(Boolean).length;
+      const difficulty=id?t('Advanced','Сложно'):t('Easy','Легко');
+      const summary=id?t('Aim ahead of fast ships and rebuild around burning ground.','Стреляйте с упреждением и стройте стены в обход пожаров.'):
+        t('Patch the walls, command your guns and save the lighthouse.','Чините стены, командуйте батареей и спасите маяк.');
+      return btn('campaign'+id,art(id?end-1:start,difficulty)+
+        '<h3>'+campaignName(id,t)+'</h3><p>'+summary+'</p><div class="route minor">'+
+        count+t(' stages',id?' этапов':' этапа')+(won?t(' · Cleared ',' · Пройдено ')+won:'')+icon('arrow')+'</div>','','card');
+    }).join('')+'</div>';
+  }
+  function coasts(id,t,tr,records,cleared,saved){
+    const [start,end]=range(id);
+    const cards=maps.slice(start,end).map((m,j)=>{
+      const i=start+j;
+      const waveWord=t(m.waves===1?' wave':' waves',m.waves===1?' волна':m.waves<5?' волны':' волн');
+      return btn('map'+i,art(i,t('Stage ','Этап ')+(j+1),cleared[i]&&t('Cleared','Пройдено'))+
+        '<h3>'+tr(m.name)+'</h3><p>'+tr(m.hint)+'</p><div class="minor">'+m.waves+waveWord+' · '+t('Best','Рекорд')+' '+(+records[i]||0)+'</div>','','card');
+    }).join('');
+    return title(t('Choose a Coast','Выберите побережье'),campaignName(id,t))+
+      '<div class="cards coasts'+(id?' wide':'')+'">'+cards+'</div>'+
+      '<div class="hint">'+(saved?t('Starting a stage will replace your saved game.','Новый поход заменит сохранённую игру.'):
+        t('Start from the first coast to carry your score forward, or pick any stage to practise.','Начните с первого берега, чтобы копить очки, или выберите любой этап для тренировки.'))+'</div>'+
+      '<div class="center">'+gold('map'+start,t('Start Campaign','Начать кампанию'),'play')+'</div>';
+  }
+  function screen(mode,g,saved,settings,records,full,cleared=[]){
     const {t,tr,toggle}=language(settings);
     const panel=(text,close=true)=>'<div class="shade"><section class="panel" role="dialog" aria-modal="true">'+(close?pad('back',t('Back','Назад'),'close','close'):'')+text+'</section></div>';
     const brand=t('Thunder Reef','Громовой риф'),help=t('How to Play','Как играть'),options=t('Settings','Настройки');
     switch(mode){
       case 'home': return menu(saved,settings,full,t,toggle);
-      case 'maps': return panel(title(brand,t('Choose a Coast','Выберите побережье'))+
-        '<div class="cards">'+maps.map((m,i)=>btn('map'+i,
-          '<div class="art" style="background-image:url(assets/'+m.art+'.png)"><canvas width="700" height="480"></canvas><span class="tag">'+tr(m.level)+'</span></div>'+
-          '<h3>'+tr(m.name)+'</h3><p>'+tr(m.hint)+'</p><div class="minor">'+m.waves+t(' waves',m.waves===4?' волны':' волн')+'　·　'+t('Best','Рекорд')+' '+(+records[i]||0)+'</div>','','card')).join('')+'</div>'+
-          (saved?'<div class="hint">'+t('Starting a new game will replace your saved game.','Новый поход заменит сохранённую игру.')+'</div>':''));
+      case 'maps':return panel(title(brand,t('Choose a Campaign','Выберите кампанию'))+campaigns(t,cleared));
+      case 'coasts0':case 'coasts1':return panel(coasts(mode==='coasts1'?1:0,t,tr,records,cleared,saved));
       case 'help':return panel(title(t('Coastal Defense Manual','Наставление коменданту'),help)+'<div class="rules">'+
-        rule('wall',t('Seal the wall','Замкните стену'),t(
-          'Click to fill the golden gaps around the lighthouse. Press 1–4 to choose a piece. Press R or right-click to rotate it. The first timer starts when you place a piece.',
-          'Закройте золотые проломы вокруг маяка. Для поворота фигуры нажмите R или правую кнопку мыши. Клавиши 1–4 меняют фигуру. Первый отсчёт начнётся после вашего хода.'))+
+        rule('wall',t('Steer the falling blocks','Управляйте падающей фигурой'),t(
+          'Move with the mouse or ← →. Rotate with R, ↑ or right-click. Click a row below to drop there, or press Space to lock in place. Hold ↓ to fall faster. Z undoes a move. X skips a piece.',
+          'Двигайте фигуру мышью или ← →. Поворот — R, ↑ или правая кнопка мыши. Щёлкните ниже, чтобы сбросить фигуру туда. Пробел ставит её на месте. ↓ ускоряет падение, Z отменяет ход, X пропускает фигуру.'))+
         rule('cannon',t('Arm the coast','Укрепите берег'),t(
-          'Each watchtower you enclose gives you an extra cannon. Place cannons inside the walls. Any you leave in reserve deploy automatically before battle.',
-          'Окружите стеной отдельную башню, чтобы получить ещё одну пушку. Ставьте орудия внутри защищённой зоны. Свободные орудия сами займут позиции перед боем.'))+
+          'Seal the golden gaps around the lighthouse. Pieces can overlap walls. Each watchtower you enclose grants another cannon. Place guns inside the walls or let them deploy automatically.',
+          'Закройте золотые проломы вокруг маяка. Фигуры можно накладывать на стены. Каждая окружённая башня даёт ещё одну пушку. Расставьте пушки внутри стен или доверьте расстановку игре.'))+
         rule('target',t('Sink the fleet','Потопите флот'),t(
-          'Aim at the sails and hold the left mouse button to fire. Bars under your cannons show reload progress. Press Space to strike your target and nearby ships with lightning.',
-          'Наведите прицел на паруса и удерживайте левую кнопку мыши. Полоски под пушками показывают перезарядку. Нажмите пробел для удара молнии по цели и соседним кораблям.'))+
-        rule('heart',t('Keep the beacon lit','Сохраните огонь'),t(
-          'Each ship that survives costs you one life. Choose upgrades and repair your walls between waves. To win, sink the purple flagship in the final wave.',
-          'Каждое уцелевшее судно отнимает жизнь. В последней волне обязательно потопите фиолетовый флагман. Между волнами выбирайте улучшения и чините стены.'))+
+          'Aim ahead of a ship and click once per shot. Distant shots fly higher and take longer. Watch the reload indicator. Press Space to strike nearby ships with lightning.',
+          'Цельтесь с упреждением. Один щелчок — один выстрел. Чем дальше цель, тем выше и дольше летит ядро. Следите за перезарядкой. Пробел вызывает молнию в точке прицела.'))+
+        rule('fire',t('Build around fires','Обходите огонь'),t(
+          'In the Storm Campaign, ships with flames on their sails fire incendiary shells. Burning tiles block construction through the next repair round.',
+          'В штормовой кампании корабли с пламенем на парусах стреляют зажигательными ядрами. До конца следующего ремонта на горящих клетках нельзя строить.'))+
+        rule('heart',t('Keep the beacon lit','Защитите маяк'),t(
+          'Each surviving ship costs one life. Upgrade and repair between waves. Sink the purple flagship in the final wave to win.',
+          'Каждое уцелевшее судно отнимает жизнь. Между волнами улучшайте оборону и чините стены. В последней волне потопите фиолетовый флагман.'))+
         '</div><div class="center">'+gold('back',t('Got It','Понятно'))+'</div>');
       case 'settings':return panel(title(brand,options)+
         '<div class="setting">'+t('Language','Язык')+toggle(true)+'</div>'+
@@ -98,30 +131,36 @@
           return btn('upgrade-'+key,'<span class="reward center">'+icon(u.icon)+'</span><h3>'+tr(u.name)+'</h3><p>'+tr(u.text)+'</p>','','card');
         }).join('')+'</div>',false);
       case 'won':case 'lost':{
-        const win=mode==='won';
-        return panel(crest+title(tr(g.config.name),win?t('The Beacon Stands!','Маяк выстоял!'):t('The Light Has Gone Out','Огонь погас'))+
+        const win=mode==='won',id=g.map>=3?1:0;
+        const last=g.map===range(id)[1]-1;
+        const next=!last?gold('next',t('Next Coast','Следующий берег'),'arrow'):
+          !id?gold('campaign1',campaignName(1,t),'arrow'):gold('map'+g.map,t('Play Again','Ещё раз'),'rotate');
+        const result=last?t('Final Coast Secured!','Последний берег защищён!'):t('The Beacon Stands!','Маяк выстоял!');
+        return panel(crest+title(tr(g.config.name),win?result:t('The Light Has Gone Out','Огонь погас'))+
           '<div class="cap">'+(win?t('The flagship has sunk. The coast is safe.','Флагман потоплен. Берег в безопасности.'):tr(g.reason))+'</div>'+stats(g,t)+
-          '<footer>'+btn('home',t('Main Menu','В меню'))+(win && g.map<2?gold('map'+(g.map+1),t('Next Coast','Следующий берег'),'arrow'):gold('map'+g.map,t(win?'Play Again':'Try Again','Ещё раз'),'rotate'))+'</footer>',false);
+          '<div class="cap">'+t('Campaign score','Очки за поход')+' '+((g.campaignScore||0)+g.score)+'</div>'+
+          '<footer>'+btn('home',t('Main Menu','В меню'))+(win?next:gold('map'+g.map,t('Try Again','Ещё раз'),'rotate'))+'</footer>',false);
       }
       default:return '';
     }
   }
   function illustrations() {
-    document.querySelectorAll('.art canvas').forEach((el,i)=>{
-      const c=el.getContext('2d');
-      ReefView.sprite(c,3,i===2?87:176,265,i===2?135:160);
-      ReefView.sprite(c,i,i===2?419:522,248,213);
+    document.querySelectorAll('.art canvas').forEach(el=>{
+      const i=+el.dataset.coast,c=el.getContext('2d');
+      const [x,y]=Reef.point(Reef.id(...maps[i].home));
+      c.clearRect(0,0,el.width,el.height);
+      ReefView.sprite(c,3,Math.max(94,x/2),Math.max(250,Math.min(300,y/2)),168);
+      if(!el.parentElement.querySelector('.fireship'))ReefView.sprite(c,i<3?i:i===4?1:2,597,242,255);
     });
   }
-  function piece(g,n,t){
+  function piece(n,rot,label,active){
     const pts=Reef.pieces[n].map(([a,b])=>{
-      if(n===g.piece)for(let i=0;i<g.rot;i++)[a,b]=[-b,a];
+      for(let i=0;i<rot;i++)[a,b]=[-b,a];
       return [a,b];
     });
     const mid=k=>(Math.min(...pts.map(p=>p[k]))+Math.max(...pts.map(p=>p[k])))/2;
-    const html=pts.map(([a,b])=>'<i style="left:'+(30+(a-mid(0))*12)+'px;top:'+(30+(b-mid(1))*12)+'px"></i>').join('');
-    const label=t(['Two blocks','Corner','Four blocks','Single block'][n],['Два блока','Угол','Четыре блока','Один блок'][n])+' ('+(n+1)+')';
-    return btn('piece'+n,'<small>'+(n+1)+'</small>'+html,'','tile'+(n===g.piece?' on':''),'aria-label="'+label+'" title="'+label+'" aria-pressed="'+(n===g.piece)+'"');
+    const html=pts.map(([a,b])=>'<i style="left:'+(38+(a-mid(0))*11)+'px;top:'+(21+(b-mid(1))*11)+'px"></i>').join('');
+    return '<div class="preview"><span>'+label+'</span><div class="tile'+(active?' on':'')+'">'+html+'</div></div>';
   }
   function hud(g,settings,full) {
     const {t,tr}=language(settings);
@@ -129,26 +168,35 @@
     const hint=(h,p,action='',ok=false)=>'<div class="plate instruction"><div><b class="'+(ok?'good':'')+'">'+h+'</b><p>'+p+'</p></div>'+action+'</div>';
     let tools='',instruction='';
     const shortcut=(name,key)=>'aria-label="'+name+'" title="'+name+' ('+key+')" ';
-    const undo=btn('undo','','undo','tile',shortcut(t('Undo','Отменить ход'),'Z')+(g.history.length?'':'disabled'));
+    const dropping=build&&g.dropTo!=null;
+    const undo=btn('undo','<small>Z</small>','undo','tile',shortcut(t('Undo','Отменить ход'),'Z')+(g.history.length||dropping?'':'disabled'));
     if(build){
-      tools=val('wall',g.stock,'stock',t('Wall blocks left','Осталось блоков стены'))+split+[0,1,2,3].map(n=>piece(g,n,t)).join('')+
-        btn('rotate','<small>R</small>','rotate','tile',shortcut(t('Rotate','Повернуть'),'R'))+undo;
+      tools=val('wall',g.stock,'stock',t('Wall blocks left','Осталось блоков стены'))+split+
+        piece(g.piece,g.rot,t('Now','Сейчас'),true)+piece(g.next,0,t('Next','Далее'),false)+split+
+        btn('rotate','<small>R</small>','rotate','tile',shortcut(t('Rotate','Повернуть'),'R')+(dropping?'disabled':''))+
+        btn('skip','<small>X</small>','skip','tile',shortcut(t('Skip piece','Пропустить фигуру'),'X')+(dropping?'disabled':''))+undo;
+      const hot=g.burning.some(Boolean);
       instruction=hint(g.secure?tr('Маяк защищён'):t('Seal the wall around the lighthouse','Замкните стену вокруг маяка'),
-        g.secure?t('Enclose watchtowers to earn extra cannons.','Окружите башни, чтобы получить больше пушек.'):
-          (!g.started?t('Fill the golden gaps. Your first move starts the timer.','Закройте золотые проломы. Таймер ждёт первого хода.'):
-          t('Press R or right-click to rotate. Press 4 for one block.','Поворот — R или правая кнопка. Один блок — 4.')),
+        hot?'<span class="fire-alert">'+t('Fire blocks these tiles for this repair round. Build around them.','На горящих клетках в этот раунд строить нельзя. Обведите огонь стеной.')+'</span>':
+          g.secure?t('Enclose watchtowers to earn extra cannons.','Окружите башни, чтобы получить больше пушек.'):
+          !g.started && !g.opening?t('Missed the gap? Press X for a new piece or rotate with R.','Пропустили пролом? X даёт новую фигуру, R поворачивает текущую.'):
+          !g.started?t('Click the vertical gap of four golden tiles. Pieces can overlap walls.','Щёлкните по пролому из четырёх клеток по вертикали. Фигуры можно накладывать на стену.'):
+          t('Move with the mouse or ← →. R rotates. Click below to drop, or press Space to lock here.','Мышь или ← → для движения. R — поворот. Щелчок ниже — сброс. Пробел — поставить здесь.'),
         btn('arm',t('Place Cannons','К орудиям'),'','metal gold',g.secure?'':'disabled'),g.secure);
     }else if(arm){
       tools=val('cannon',t('Cannons','Пушки')+'　'+g.guns.length+' / '+g.capacity)+split+undo;
       instruction=hint(g.spare?t('Position your cannons','Выберите места для пушек'):t('Cannons ready','Орудия готовы'),
         g.spare?t('Click the turquoise tiles. The remaining cannons deploy automatically.','Нажмите на бирюзовые клетки. Остальные пушки встанут сами.'):
-          t('Aim at a ship and hold the left mouse button to fire.','Удерживайте левую кнопку мыши над кораблём.'),
+          t('Aim ahead of moving ships. Click once per shot.','Цельтесь с упреждением. Один щелчок — один выстрел.'),
         gold('battle',t('To Battle','В бой'),'swords'),!g.spare);
     }else{
       const aim=g.wave===g.config.waves?t('Sink the purple flagship','Цель — фиолетовый флагман'):t('Sink the ships','Потопите корабли');
+      const warning=g.fleet.some(s=>s.kind===3)?'<span id="fire-alert" class="fire-alert">'+icon('fire')+t('Incendiary ships','Зажигательные ядра')+'</span>':'';
       tools=val('ship','<span id="enemies"></span>','',t('Ships left','Осталось кораблей'))+split+
-        val('cannon','<span class="ammo">'+g.guns.map(()=>'<i></i>').join('')+'</span>','',t('Loaded cannons','Заряженные пушки'));
-      instruction=hint(aim,t('Hold the left mouse button to fire. Press Space to call down lightning.','Удерживайте кнопку мыши для огня. Пробел — удар по цели.'),
+        val('cannon','<div class="battery"><span class="ammo">'+g.guns.map(()=>'<i></i>').join('')+'</span>'+
+          '<span id="reload" data-ready="'+t('Ready','Готово')+'" data-wait="'+t('Reload','Зарядка')+'"></span></div>','',t('Loaded cannons','Заряженные пушки'))+split+
+        '<div class="flight">'+t('Flight time','Полёт ядра')+'<b><span id="flight">—</span> '+t('s','с')+'</b></div>';
+      instruction=hint(aim+warning,t('Aim ahead of moving ships. Click once per shot.','Цельтесь с упреждением. Один щелчок — один выстрел.'),
         btn('bolt',t('Lightning','Молния')+' × '+g.bolts+' <kbd>'+t('Space','Пробел')+'</kbd>','bolt','metal bolt-btn',g.bolts?'':'disabled'));
     }
     const time=arm?'':split+val('clock','<span id="clock"></span>','',t('Seconds left','Осталось секунд'))+'<div class="bar"><div></div></div>';
@@ -159,7 +207,7 @@
       soundPad(settings,t)+fullPad(full,t)+pad('pause',t('Pause','Пауза')+' (Esc)')+'</div>'+
       '<div class="bottom"><div class="plate">'+tools+'</div>'+instruction+'</div>';
   }
-  function update(g) {
+  function update(g,aim) {
     const clock=document.querySelector('#clock');
     if(!clock)return;
     const secs=Math.ceil(g.timer);
@@ -172,6 +220,18 @@
       const enemies=document.querySelector('#enemies'),left=g.fleet.filter(s=>s.hp>0).length;
       if(enemies.textContent!==String(left))enemies.textContent=left;
       document.querySelectorAll('.ammo i').forEach((p,i)=>p.classList.toggle('ready',g.guns[i]?.cool<=0));
+      const warning=document.querySelector('#fire-alert');
+      if(warning)warning.hidden=!g.fleet.some(s=>s.kind===3&&s.hp>0);
+      const reload=document.querySelector('#reload');
+      const delay=Math.max(g.shootDelay,Math.min(...g.guns.map(gun=>gun.cool)));
+      const ru=document.documentElement.lang==='ru';
+      const seconds=value=>value.toFixed(1).replace('.',ru?',':'.');
+      const status=delay>0?reload.dataset.wait+' '+seconds(Math.ceil(delay*10)/10)+(ru?' с':' s'):reload.dataset.ready;
+      if(status!==reload.textContent)reload.textContent=status;
+      reload.classList.toggle('ready',delay<=0);
+      const flight=document.querySelector('#flight');
+      const duration=aim&&g.canAim(aim.x,aim.y)?seconds(g.flight(aim.x,aim.y)):'—';
+      if(flight.textContent!==duration)flight.textContent=duration;
     }
   }
   window.ReefUI={hud,update,screen,illustrations};

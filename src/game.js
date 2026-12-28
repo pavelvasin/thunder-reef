@@ -1,32 +1,63 @@
 // Deterministic game rules. All positions are in a 1600 × 900 logical viewport.
 (function (root) {
   'use strict';
-  const W = 18, H = 14, CELL = 42, LEFT = 88, TOP = 136;
+  const W = 24, H = 19, CELL = 33, LEFT = 48, TOP = 124;
   const id = (x,y) => y*W+x;
   const valid = (x,y) => Number.isInteger(x) && Number.isInteger(y) && x>=0 && y>=0 && x<W && y<H;
   const point = i => [LEFT+(i%W+.5)*CELL, TOP+(Math.floor(i/W)+.5)*CELL];
   const cellAt = (x,y) => [Math.floor((x-LEFT)/CELL),Math.floor((y-TOP)/CELL)];
-  // Inclusive buildable columns, traced row by row from the three backgrounds.
-  // Everything outside each span is open to the edge flood, never a free wall.
+  // Inclusive buildable columns, traced along the actual coastline of each map.
+  // A gap of four always fits the opening I. Other gaps allow several solutions.
+  const gap=(x,y)=>Array.from({length:4},(_,k)=>[x,y+k]);
   const maps = [
-    {art:'green', name:'Янтарная бухта', level:'Легко', waves:4, seconds:36, bossHp:10,
-      outline:[[2,3],[10,3],[10,11],[2,11]],
-      home:[6,7], towers:[[12,7],[6,1]], holes:[[10,6],[10,7]],
-      shore:[[1,14],[1,13],[0,13],[0,15],[0,16],[0,15],[0,14],
-             [0,14],[0,15],[0,16],[0,15],[0,14],[1,13],[1,13]],
+    {art:'green', name:'Янтарная бухта', level:'Легко', waves:3, seconds:68, bossHp:5, reload:3.5, enemyRate:1,
+      outline:[[4,4],[14,4],[14,14],[4,14]],
+      home:[9,9], towers:[[17,9],[8,2]], holes:gap(14,7),
+      shore:[[2,21],[1,20],[0,19],[0,19],[0,20],[0,22],[0,21],[0,20],[0,20],
+        [0,20],[0,21],[0,22],[0,22],[0,20],[0,19],[1,19],[2,19],[1,19],[2,20]],
       hint:'Спокойное море и попутный ветер.'},
-    {art:'ice', name:'Остров Инея', level:'Средне', waves:5, seconds:29, bossHp:14,
-      outline:[[4,2],[10,2],[10,3],[12,3],[12,8],[10,8],[10,9],[4,9]],
-      home:[8,6], towers:[[2,5],[7,11]], holes:[[6,2],[7,2],[4,5],[4,6]],
-      shore:[[2,12],[2,13],[2,13],[1,13],[0,14],[0,13],[0,13],
-             [1,13],[2,13],[2,12],[3,12],[4,11],[4,9],[7,9]],
+    {art:'ice', name:'Остров Инея', level:'Легко', waves:3, seconds:65, bossHp:6, reload:3.5*1.15, enemyRate:1,
+      outline:[[5,3],[13,3],[13,5],[15,5],[15,12],[12,12],[12,14],[5,14]],
+      home:[10,9], towers:[[2,8],[11,1]], holes:[...gap(15,7),[7,3],[8,3]],
+      shore:[[5,17],[3,18],[3,18],[2,19],[2,19],[1,20],[1,20],[0,20],[0,20],
+        [1,19],[1,19],[2,18],[4,18],[5,17],[5,16],[5,16],[6,13],[7,11],[9,10]],
       hint:'Мороз замедляет перезарядку на 15%.'},
-    {art:'lava', name:'Пепельный залив', level:'Сложно', waves:6, seconds:24, bossHp:18,
-      outline:[[0,3],[2,3],[2,1],[6,1],[6,3],[4,3],[4,10],[6,10],[6,12],[2,12],[2,10],[0,10]],
-      home:[2,6], towers:[[8,1],[8,12]], holes:[[3,1],[4,1],[4,5],[4,6],[2,11],[2,12]],
-      shore:[[4,17],[0,10],[0,9],[0,6],[0,5],[0,5],[0,4],
-             [0,4],[0,5],[0,5],[0,6],[0,9],[1,10],[2,11]],
-      hint:'Флот стреляет на 20% чаще.'}
+    {art:'lava', name:'Пепельный залив', level:'Легко', waves:4, seconds:62, bossHp:7, reload:3.5, enemyRate:1.2,
+      outline:[[1,3],[4,3],[4,1],[10,1],[10,3],[7,3],[7,14],[11,14],[11,17],[4,17],[4,14],[1,14]],
+      home:[4,9], towers:[[12,1],[14,16]], holes:[...gap(7,7),[6,1],[7,1],[8,17],[9,17]],
+      shore:[[4,23],[2,23],[1,13],[0,12],[0,10],[0,9],[0,8],[0,8],[0,7],
+        [0,8],[0,9],[0,9],[0,10],[0,12],[0,13],[0,15],[0,16],[1,20],[4,22]],
+      hint:'Флот стреляет на 20% чаще.'},
+    {art:'dunes', name:'Мыс Шафрана', level:'Средне', waves:4, seconds:57, bossHp:8, reload:3.5, enemyRate:1,
+      outline:[[3,3],[11,3],[11,5],[15,5],[15,12],[11,12],[11,15],[3,15]],
+      home:[9,9], towers:[[18,9],[8,1]], holes:[...gap(15,7),[6,3],[7,3],[3,11],[3,12]],
+      shore:[[3,13],[2,13],[2,15],[1,18],[0,19],[0,19],[0,21],[0,22],[0,23],
+        [0,23],[0,21],[0,19],[0,18],[0,17],[0,16],[1,14],[2,14],[3,13],[4,13]],
+      hint:'Со второй волны ждите зажигательных ядер.'},
+    {art:'delta', name:'Коралловая дельта', level:'Средне', waves:5, seconds:55, bossHp:9, reload:3.5, enemyRate:1.12,
+      outline:[[2,3],[10,3],[10,8],[14,8],[14,14],[6,14],[6,12],[2,12]],
+      home:[6,8], towers:[[13,2],[16,11]], holes:[...gap(10,4),[2,8],[2,9],[8,14],[9,14]],
+      shore:[[3,16],[2,16],[1,16],[0,14],[0,13],[0,12],[0,12],[0,13],[0,15],
+        [0,17],[0,18],[0,19],[0,19],[0,18],[0,16],[0,14],[0,11],[6,9],[1,4]],
+      hint:'В дельте флот стреляет на 12% чаще.'},
+    {art:'jade', name:'Нефритовые скалы', level:'Сложно', waves:5, seconds:53, bossHp:10, reload:3.5*.9, enemyRate:1.16,
+      outline:[[3,2],[10,2],[10,8],[12,8],[12,14],[3,14]],
+      home:[7,9], towers:[[15,1],[7,16]], holes:[...gap(10,3),[3,8],[3,9],[8,14],[9,14],[10,14]],
+      shore:[[2,21],[2,21],[1,20],[1,14],[0,12],[0,11],[1,11],[2,11],[1,12],
+        [0,15],[0,14],[0,13],[0,13],[0,13],[0,13],[1,13],[1,13],[1,13],[2,12]],
+      hint:'Попутный ветер ускоряет перезарядку на 10%.'},
+    {art:'amethyst', name:'Аметистовые ступени', level:'Сложно', waves:6, seconds:52, bossHp:12, reload:3.5, enemyRate:1.2,
+      outline:[[2,3],[8,3],[8,7],[12,7],[12,12],[15,12],[15,16],[5,16],[5,13],[2,13]],
+      home:[7,10], towers:[[1,15],[17,16]], holes:[...gap(12,8),[5,3],[6,3],[2,11],[2,12],[9,16],[10,16]],
+      shore:[[0,7],[0,8],[0,11],[0,10],[0,9],[0,9],[0,11],[0,14],[0,14],
+        [0,13],[0,13],[0,17],[0,16],[0,15],[0,16],[0,18],[0,20],[0,19],[1,18]],
+      hint:'С третьей волны могут гореть сразу две клетки.'},
+    {art:'squall', name:'Край шторма', level:'Сложно', waves:6, seconds:49, bossHp:14, reload:3.5, enemyRate:1.25,
+      outline:[[3,5],[10,5],[10,6],[18,6],[18,11],[13,11],[13,13],[3,13]],
+      home:[10,10], towers:[[4,2],[21,9]], holes:[...gap(18,7),[7,5],[8,5],[3,9],[3,10],[8,13],[9,13],[10,13]],
+      shore:[[0,9],[0,6],[0,5],[0,6],[0,18],[0,23],[0,23],[0,23],[0,23],
+        [0,23],[0,23],[0,23],[0,19],[0,15],[0,6],[0,5],[0,6],[1,11],[2,16]],
+      hint:'В шторм флот стреляет на 25% чаще.'}
   ];
   function land(mapIndex,x,y) {
     if(!valid(x,y))return false;
@@ -41,11 +72,26 @@
     {key:'heart', name:'Светоч', icon:'heart', text:'Маяк восстанавливает 2 жизни. Предел растёт на 1.'},
     {key:'gun', name:'Пушечный двор', icon:'cannon', text:'Ещё одна пушка без захвата башни.'}
   ];
-  const pieces = [[[0,0],[0,1]],[[0,0],[1,0],[0,1]],[[0,0],[1,0],[2,0],[-1,0]],[[0,0]]];
+  // I, O, T, J, L, S, Z. The cursor references the top left of the bounding box.
+  const pieces = [
+    [[0,0],[0,1],[0,2],[0,3]], [[0,0],[1,0],[0,1],[1,1]],
+    [[0,0],[1,0],[2,0],[1,1]], [[0,0],[0,1],[1,1],[2,1]],
+    [[2,0],[0,1],[1,1],[2,1]], [[1,0],[2,0],[0,1],[1,1]], [[0,0],[1,0],[1,1],[2,1]]
+  ];
+  const shapes=pieces.map(piece=>Array.from({length:4},(_,turn)=>{
+    const pts=piece.map(([x,y])=>{
+      for(let k=0;k<turn;k++)[x,y]=[-y,x];
+      return [x,y];
+    });
+    const left=Math.min(...pts.map(p=>p[0])),top=Math.min(...pts.map(p=>p[1]));
+    const cells=pts.map(([x,y])=>[x-left,y-top]);
+    return {cells,width:1+Math.max(...cells.map(p=>p[0])),height:1+Math.max(...cells.map(p=>p[1]))};
+  }));
   const ships = [
     {hp:2, size:111, speed:64, period:7.5, value:100},
     {hp:4, size:139, speed:40, period:6.2, value:180},
-    {hp:10,size:195, speed:25, period:4.9, value:500}
+    {hp:10,size:195, speed:25, period:4.9, value:500},
+    {hp:3, size:129, speed:54, period:10, value:250}
   ];
   const directions = [[1,0],[-1,0],[0,1],[0,-1]];
 
@@ -80,6 +126,8 @@
       const m=maps[index];
       this.forts=[m.home,...m.towers].map(([x,y])=>id(x,y));
       this.wave=1;
+      this.burning=Array(W*H).fill(0);
+      this.campaignScore=this.serial=0;
       this.hp=this.maxHp=3;
       this.score=this.kills=this.shotsFired=0;
       this.perks=Object.fromEntries(upgrades.map(u=>[u.key,0]));
@@ -107,75 +155,106 @@
     get spare(){return this.capacity-this.active.length;}
     event(name,x,y,data) {this.events.push({name,x,y,data});}
     scan(){this.zone=territory(this.walls,this.forts);}
+    get next(){return this.queue[0];}
+    get shape(){return shapes[this.piece][this.rot];}
+    get row(){return Math.floor(this.fall);}
+    get opening(){return !this.started && this.row<=this.config.holes[0][1];}
     beginBuild() {
       this.phase='build';
       this.scan();
-      // Recover orphaned guns into inventory. A veteran can re-deploy them.
       this.guns=this.active;
       this.guns.forEach(g=>g.cool=0);
-      this.piece=0;
-      this.rot=0;
-      this.stock=22+3*this.perks.stone;
+      this.stock=(this.map<3?56:48)+3*this.perks.stone;
       this.history=[];
-      this.timer=this.config.seconds+6*this.perks.stone;
-      this.limit=this.timer;
+      this.timer=this.limit=this.config.seconds+6*this.perks.stone;
       this.started=this.wave!==1;
       this.bolts=1+this.perks.storm;
       this.projectiles=[];
       this.fleet=this.makeFleet();
-      this.shootDelay=0;
-      this.elapsed=0;
-      this.resolving=0;
+      this.shootDelay=this.elapsed=this.resolving=0;
+      this.queue=[];
+      this.column=this.config.holes[0][0];
+      this.spawn();
     }
-    makeFleet() {
-      const final=this.wave===this.config.waves;
-      const count=Math.min(8,2+this.wave+this.map);
-      const order=[0,3,1,4,2,5,6,7].filter(i=>i<count);
-      return order.map((lane,j)=>{
-        const kind=final && j===1 ? 2 : (j < Math.floor((this.wave+this.map)/2) + (final?1:0) ? 1 : 0);
-        const spec=ships[kind];
-        let y=218+423*lane/(count-1);
-        let target=983+((lane+1)%2)*263+this.random()*35;
-        let x=target+156+this.random()*52;
-        // A curved line off the island. In the gulf the vanguard sails
-        // between the two capes while the rear guard protects its mouth.
-        if(this.map===1){
-          target-=95+60*Math.abs(lane/(count-1)-.5);
-          x=target+160+this.random()*48;
-        } else if(this.map===2) {
-          const formations=[[1320,1170,205],[1070,750,302],[1430,1240,405],
-            [845,570,425],[1170,820,551],[1435,1270,632],[1125,952,430],[1445,1360,299]];
-          [x,target,y]=formations[lane];
-          x+=this.random()*18;
+    spawn() {
+      // Deal one of each before repeating. Only the first bag starts with I.
+      if(this.queue.length<2){
+        const bag=pieces.map((_,i)=>i);
+        const first=this.queue.length===0?1:0;
+        for(let i=bag.length-1;i>first;i--){
+          const j=first+Math.floor(this.random()*(i-first+1));
+          [bag[i],bag[j]]=[bag[j],bag[i]];
         }
-        const hp=kind===2?this.config.bossHp:spec.hp;
-        return {kind,uid:j+1,x,y,y0:y,target,hp,max:hp,flash:0,
-          delay:2+this.random()*2+j*.25,offset:this.random()*6,wind:1+this.random()*.26};
-      });
+        this.queue.push(...bag);
+      }
+      this.piece=this.queue.shift();
+      this.rot=this.fall=0;
+      // A brief entry delay makes repairs at the very top reachable by keyboard.
+      this.entry=this.started?1:0;
+      this.dropTo=null;
+      this.column=Math.min(this.column,W-this.shape.width);
+      this.serial++;
     }
-    select(n){if(this.phase==='build' && pieces[n]){this.piece=n; this.rot=0;}}
-    rotate() {if(this.phase==='build'){this.rot=(this.rot+1)%4;this.event('rotate');}}
+    steer(x){
+      if(this.phase==='build' && this.dropTo===null && Number.isInteger(x))
+        this.column=Math.max(0,Math.min(W-this.shape.width,x));
+    }
+    rotate() {
+      if(this.phase!=='build' || this.dropTo!==null)return;
+      const rot=(this.rot+1)%4;
+      if(this.row+shapes[this.piece][rot].height>H)return;
+      this.rot=rot;
+      this.steer(this.column);
+      this.started=true;
+      this.event('rotate');
+    }
+    skip(){
+      if(this.phase!=='build' || this.dropTo!==null)return;
+      this.started=true;
+      this.spawn();
+    }
     preview(x,y) {
-      const cells=pieces[this.piece].map(([dx,dy])=>{
-        for(let k=0;k<this.rot;k++) [dx,dy]=[-dy,dx];
-        return [x+dx,y+dy];
-      });
+      const cells=this.shape.cells.map(([a,b])=>[x+a,y+b]);
       const ids=cells.map(([a,b])=>id(a,b));
       const add=ids.filter(i=>!this.walls[i]);
       let error='';
       if(cells.some(([a,b])=>!valid(a,b))) error='Стройте внутри сетки';
+      else if(y<this.row) error='Фигура уже прошла этот ряд';
       else if(cells.some(([a,b])=>!land(this.map,a,b))) error='Выберите ровный участок суши';
+      else if(ids.some(i=>this.burning[i])) error='Клетка горит до конца ремонта';
       else if(ids.some(i=>this.forts.includes(i)||this.guns.some(g=>g.i===i))) error='Место занято';
       else if(!add.length) error='Стена уже стоит';
       else if(add.length>this.stock) error='Не хватает камня';
       return {cells,add,error};
     }
+    // A piece descends above the fort. It can be set on any clear patch
+    // below it, or left to land automatically at the last buildable row.
+    landing(){
+      for(let y=H-this.shape.height;y>=this.row;y--)
+        if(!this.preview(this.column,y).error)return y;
+      return null;
+    }
+    aimRow(x,y){
+      const [a,b]=this.config.holes[0];
+      if(this.opening && x===a && y>=b && y<b+4)return b;
+      return y;
+    }
     build(x,y) {
-      if(this.phase!=='build')return;
-      const {add,error}=this.preview(x,y);
+      if(this.phase!=='build' || this.dropTo!==null)return;
+      y=this.aimRow(x,y);
+      const {error}=this.preview(x,y);
+      if(error)return error;
+      this.column=x;
+      this.dropTo=y;
+      if(y===this.row)return this.lock();
+      return '';
+    }
+    lock(){
+      if(this.phase!=='build' || (this.dropTo!==null && this.row!==this.dropTo))return;
+      const {add,error}=this.preview(this.column,this.row);
       if(error)return error;
       const before=this.secure, towers=this.towers;
-      this.history.push(add.map(i=>[i,this.ruins[i]]));
+      this.history.push({piece:this.piece,rot:this.rot,change:add.map(i=>[i,this.ruins[i]])});
       add.forEach(i=>{this.walls[i]=1;this.ruins[i]=0;});
       this.stock-=add.length;
       this.started=true;
@@ -183,13 +262,41 @@
       this.event('place',...point(add[0]));
       if(!before && this.secure)this.event('repair',...point(this.forts[0]),'Маяк защищён');
       if(towers<this.towers)this.event('repair',...point(add[0]),'+1 пушка');
+      this.spawn();
       return '';
     }
+    tickBuild(dt,fast){
+      if(fast || this.dropTo!==null)this.entry=0;
+      if(this.entry>0){
+        const delay=Math.min(this.entry,dt);
+        this.entry-=delay;
+        dt-=delay;
+        if(!dt)return;
+      }
+      const target=this.dropTo??this.landing();
+      const floor=target??(H-this.shape.height);
+      const speed=this.dropTo!==null?60:fast?12:!this.started?1.32:this.map<3?1.95:2.55;
+      this.fall+=dt*speed;
+      // A short locking delay leaves time to slide or rotate at the bottom.
+      if(this.fall>=floor+(this.dropTo===null ? .92 : 0)) {
+        this.fall=floor;
+        if(target===null)this.skip();
+        else this.lock();
+      }
+    }
     undo(){
+      if(this.phase==='build' && this.dropTo!==null){this.dropTo=null;return;}
       if(this.phase==='build' && this.history.length) {
-        const change=this.history.pop();
+        const {piece,rot,change}=this.history.pop();
         change.forEach(([i,r])=>{this.walls[i]=0;this.ruins[i]=r;});
         this.stock+=change.length;
+        this.queue.unshift(this.piece);
+        this.piece=piece;
+        this.rot=rot;
+        this.fall=0;
+        this.entry=1;
+        this.serial++;
+        this.steer(this.column);
         this.scan();
       } else if(this.phase==='arm' && this.history.length) {
         this.history.pop();
@@ -197,14 +304,14 @@
       }
     }
     arm(){
-      if(this.phase!=='build'||!this.secure)return;
+      if(this.phase!=='build'||!this.secure || this.dropTo!==null)return;
       this.guns=this.active;
       this.history=[];
       this.phase='arm';
       this.timer=this.limit=0;
       this.event('coin');
     }
-    canMount(i){return this.zone[i]===1 && land(this.map,i%W,Math.floor(i/W)) && !this.forts.includes(i) && !this.guns.some(g=>g.i===i);}
+    canMount(i){return !this.burning[i] && this.zone[i]===1 && land(this.map,i%W,Math.floor(i/W)) && !this.forts.includes(i) && !this.guns.some(g=>g.i===i);}
     mount(x,y){
       if(this.phase!=='arm')return;
       if(!this.spare)return 'Все пушки на позициях';
@@ -225,74 +332,15 @@
       }
       if(!this.guns.length){this.lose('Не осталось места для орудий');return;}
       this.phase='battle';this.history=[];
-      this.limit=this.timer=24+this.wave*2;
+      this.burning.fill(0);
+      this.limit=this.timer=this.battleDuration();
       this.event('wave');
     }
-    targetAt(x,y,extra=0) {
-      let best=null,dist=Infinity;
-      for(const s of this.fleet){
-        const d=Math.hypot(x-s.x,(y-s.y)*1.1);
-        if(s.hp>0 && d<dist && d<ships[s.kind].size*.6+extra){best=s;dist=d;}
-      }
-      return best;
-    }
-    canAim(x,y) {
-      if(this.map===2)return x>=(y<230 || y>628?800:390);
-      return x>=(this.map===1?740:795);
-    }
-    fire(x,y) {
-      if(this.phase!=='battle' || this.resolving || !this.canAim(x,y) || this.shootDelay>0)return;
-      const gun=this.guns.find(g=>g.cool<=0);
-      if(!gun)return;
-      const [sx,sy]=point(gun.i);
-      gun.cool=(this.map===1?2.185:1.9)*.82**this.perks.speed;
-      this.shootDelay=.28;
-      this.shotsFired++;
-      const target=this.targetAt(x,y,10);
-      const damage=1+Number(this.perks.ball>0 && this.shotsFired%3===0);
-      this.projectiles.push({sx:sx+19,sy:sy-12,x:target?target.x:x,y:target?target.y:y,
-        target:target?.uid,damage,t:0,duration:Math.hypot(sx-x,sy-y)/1480+.09});
-      this.event('fire',sx+19,sy-12);
-    }
-    thunder(x,y) {
-      if(this.phase!=='battle'||this.resolving||!this.bolts)return false;
-      const target=this.targetAt(x,y,110) || this.fleet.filter(s=>s.hp>0).sort((a,b)=>b.hp-a.hp)[0];
-      if(!target)return false;
-      this.bolts--;
-      this.event('thunder',target.x,target.y);
-      for(const s of this.fleet)if(s.hp>0 && Math.hypot(s.x-target.x,s.y-target.y)<245)this.hit(s,s===target?4:2);
-      return true;
-    }
-    hit(s,damage) {
-      s.hp=Math.max(0,s.hp-damage);s.flash=.18;
-      this.event('hit',s.x,s.y,-damage);
-      if(!s.hp) {
-        const points=ships[s.kind].value;
-        this.kills++;this.score+=points;
-        this.event('sink',s.x,s.y,{kind:s.kind,points});
-      }
-    }
-    enemy(s) {
-      const chosen=this.walls.map((v,i)=>v?i:-1).filter(i=>i>=0 && !this.projectiles.some(p=>p.wall===i));
-      if(!chosen.length)return;
-      const i=chosen[Math.floor(this.random()*chosen.length)];
-      const [x,y]=point(i);
-      this.projectiles.push({sx:s.x-25,sy:s.y+20,x,y,t:0,duration:1.18,wall:i,big:s.kind===2});
-      this.event('enemy',s.x-25,s.y+20);
-    }
-    impact(p) {
-      if(p.wall!=null) {
-        for(const i of (p.big && p.wall%W<W-1?[p.wall,p.wall+1]:[p.wall])) {
-          if(!this.walls[i])continue;
-          this.walls[i]=0;this.ruins[i]=1;
-          this.event('breach',...point(i));
-        }
-        this.scan();
-      } else {
-        const s=this.fleet.find(t=>t.uid===p.target && t.hp) || this.targetAt(p.x,p.y);
-        if(s)this.hit(s,p.damage);
-        else this.event('splash',p.x,p.y);
-      }
+    nextStage(){
+      if(this.phase!=='won' || this.map===2 || this.map===maps.length-1)return null;
+      const next=new Siege(this.map+1,this.seed);
+      next.campaignScore=this.campaignScore+this.score;
+      return next;
     }
     lose(reason) {this.phase='lost';this.reason=reason;this.event('loss');}
     finish() {
@@ -319,44 +367,20 @@
       if(key==='heart'){this.maxHp++;this.hp=Math.min(this.hp+2,this.maxHp);}
       this.wave++;this.beginBuild();this.event('repair');
     }
-    tick(dt) {
-      if(this.phase==='build' && !this.started)return;
+    tick(dt,fast=false) {
       if(!['build','battle'].includes(this.phase))return;
       const before=Math.ceil(this.timer);
       this.timer=Math.max(0,this.timer-dt);
       if(before<=6 && Math.ceil(this.timer)!==before)this.event('tick');
       if(this.phase==='build') {
+        this.tickBuild(dt,fast);
         if(!this.timer){
           if(this.secure)this.arm();
           else this.lose('Стена вокруг маяка осталась разомкнутой');
         }
         return;
       }
-      this.elapsed+=dt;
-      this.shootDelay=Math.max(0,this.shootDelay-dt);
-      for(const g of this.guns)g.cool=Math.max(0,g.cool-dt);
-      for(const s of this.fleet) {
-        if(!s.hp)continue;
-        s.flash=Math.max(0,s.flash-dt);
-        const anchor=s.target+12*Math.cos(this.elapsed*.73+s.offset);
-        s.x=Math.max(anchor,s.x-ships[s.kind].speed*dt*s.wind);
-        s.y=s.y0+Math.sin(this.elapsed*.8+s.offset)*(this.fleet.length>=6?9:22);
-        s.delay-=dt;
-        if(s.delay<=0 && this.timer && !this.resolving) {
-          this.enemy(s);
-          s.delay=ships[s.kind].period/(this.map===2?1.2:1);
-        }
-      }
-      this.projectiles=this.projectiles.filter(p=>{
-        p.t=Math.min(1,p.t+dt/p.duration);
-        if(p.t>=1){this.impact(p);return false;}
-        return true;
-      });
-      if(!this.resolving && (!this.timer || this.fleet.every(s=>!s.hp)))this.resolving=.7;
-      if(this.resolving) {
-        this.resolving=Math.max(.001,this.resolving-dt);
-        if(this.resolving<=.001 && !this.projectiles.length)this.finish();
-      }
+      this.tickBattle(dt);
     }
     snapshot(){return JSON.stringify({...this,events:[]});}
     static restore(data) {
@@ -364,6 +388,7 @@
       if(!validSave(s))throw Error('Invalid save');
       Object.setPrototypeOf(s,Siege.prototype);
       s.events=[];
+      if(s.dropTo!==null && s.preview(s.column,s.dropTo).error)throw Error('Invalid save');
       s.scan();
       return s;
     }
@@ -380,26 +405,36 @@
     if(!['build','arm','battle','reward'].includes(s.phase) || !int(s.wave,1,m.waves)
       || !int(s.seed,0,4294967295) || !int(s.maxHp,3,5) || !int(s.hp,1,s.maxHp)
       || !int(s.piece,0,pieces.length-1) || !int(s.rot,0,3) || typeof s.started!=='boolean'
-      || !['score','kills','shotsFired','stock','bolts'].every(k=>int(s[k]))
+      || !['score','campaignScore','serial','kills','shotsFired','stock','bolts'].every(k=>int(s[k]))
       || !finite(s,['timer','limit','shootDelay','elapsed','resolving']) || s.timer<0 || s.timer>s.limit
       || !upgrades.every(u=>int(s.perks?.[u.key],0,u.key==='ball'?1:2)))return false;
+    const shape=shapes[s.piece][s.rot];
+    if(!int(s.column,0,W-shape.width) || !Number.isFinite(s.entry) || s.entry<0 || s.entry>1
+      || !Number.isFinite(s.fall) || s.fall<0 || Math.floor(s.fall)>H-shape.height
+      || !Array.isArray(s.queue) || !s.queue.length || !s.queue.every(n=>int(n,0,pieces.length-1))
+      || (s.dropTo!==null && (s.phase!=='build' || !int(s.dropTo,Math.floor(s.fall),H-shape.height)))
+      || !list(s.burning,W*H) || !s.burning.every((v,i)=>v===0 ||
+        (v===s.wave+Number(['battle','reward'].includes(s.phase)) && onLand(i) && s.ruins?.[i]===1)))return false;
     if(!list(s.forts,3) || ![m.home,...m.towers].every((xy,j)=>s.forts[j]===id(...xy))
       || ![s.walls,s.ruins].every(v=>list(v,W*H) && v.every((bit,i)=>bit===0 || (bit===1 && onLand(i) && !s.forts.includes(i))))
       || !Array.isArray(s.guns) || !s.guns.every(g=>onLand(g?.i) && !s.walls[g.i] && !s.forts.includes(g.i) && Number.isFinite(g.cool))
       || !Array.isArray(s.history))return false;
-    if(s.phase==='build' && !s.history.every(move=>Array.isArray(move) && move.every(pair=>
+    if(s.phase==='build' && !s.history.every(move=>int(move?.piece,0,6) && int(move.rot,0,3)
+      && Array.isArray(move.change) && move.change.every(pair=>
       list(pair,2) && onLand(pair[0]) && s.walls[pair[0]] && int(pair[1],0,1))))return false;
     if(s.phase==='arm' && !s.history.every((i,j)=>i===s.guns[s.guns.length-s.history.length+j]?.i))return false;
-    if(!list(s.fleet,Math.min(8,2+s.wave+s.map)) || !s.fleet.every((ship,j)=>
-      finite(ship,['x','y','y0','target','flash','delay','offset','wind']) && ship.uid===j+1
-      && int(ship.kind,0,2) && (ship.kind===2)===(s.wave===m.waves && j===1)
+    if(!list(s.fleet,Siege.prototype.fleetSize.call(s)) || !s.fleet.every((ship,j)=>
+      finite(ship,['x','y','x0','y0','target','flash','delay','offset','wind']) && ship.uid===j+1
+      && int(ship.salvos) && int(ship.kind,0,3) && (ship.kind===2)===(s.wave===m.waves && j===1)
       && ship.max===(ship.kind===2?m.bossHp:ships[ship.kind].hp) && int(ship.hp,0,ship.max)))return false;
     if(!Array.isArray(s.projectiles) || !s.projectiles.every(p=>
-      finite(p,['x','y','sx','sy','t','duration']) && p.duration>0 && p.t>=0 && p.t<1
+      finite(p,['x','y','sx','sy','t','duration','height']) && p.height>0 && p.duration>0 && p.t>=0 && p.t<1
       && (p.wall==null ? int(p.damage,1,2) : onLand(p.wall))))return false;
     return s.phase!=='reward' || (s.wave<m.waves && int(s.escaped,0,8) && list(s.offers,3)
       && s.offers.every(key=>upgrades.some(u=>u.key===key)));
   }
+  const combat=typeof module!=='undefined'?require('./combat.js'):root.ReefCombat;
+  Object.assign(Siege.prototype,combat({point,ships,maps,land,cellAt,W,H}));
   const api={Siege,ships,maps,upgrades,pieces,id,valid,land,point,cellAt,W,H,CELL,LEFT,TOP,territory};
   if(typeof module!=='undefined')module.exports=api;
   else root.Reef=api;
