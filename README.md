@@ -37,7 +37,7 @@ Defend a lighthouse against a fleet in this single-player coastal siege. Close t
 
 ## Three coasts
 
-Each coast has its own shoreline, fortifications and watchtower positions. Plan around rocks and water when you extend your walls.
+Amber Bay has room to expand inland. On Frostholm Island, ice and cliffs limit your building space on all sides. In Cinder Gulf, enemy ships sail between the two headlands and attack the narrowest part of your defenses.
 
 | Coast | Difficulty | Waves | Repair time | Flagship HP | Local conditions |
 | --- | --- | ---: | ---: | ---: | --- |
@@ -45,7 +45,7 @@ Each coast has its own shoreline, fortifications and watchtower positions. Plan 
 | Frostholm Island | Medium | 5 | 29 s | 14 | Cannons take 15% longer to reload |
 | Cinder Gulf | Hard | 6 | 24 s | 18 | The fleet fires 20% more often |
 
-![Coast selection with all three fort layouts](docs/coasts.png)
+![Choose between an open coastline, a frozen island and a volcanic gulf](docs/coasts.png)
 
 ## Build and test
 
