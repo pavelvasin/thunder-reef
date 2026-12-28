@@ -4,13 +4,15 @@
 
 Защитите маяк от вражеского флота в одиночной игре «Громовой риф». Заделайте проломы, расставьте пушки и потопите флагман в последней волне. Остались камень и время? Окружите стеной сторожевую башню, чтобы получить ещё одну пушку.
 
-[Скачать для Mac с Apple Silicon](https://github.com/pavelvasin/thunder-reef/releases/latest/download/ThunderReef-macOS-arm64.zip) · [Скачать браузерную версию и исходники](https://github.com/pavelvasin/thunder-reef/archive/refs/heads/main.zip) · [Послушать музыку и звуки](docs/reef-preview.m4a)
+**[Играть в браузере](https://pavelvasin.github.io/thunder-reef/)** · [Скачать для Mac с Apple Silicon](https://github.com/pavelvasin/thunder-reef/releases/latest/download/ThunderReef-macOS-arm64.zip) · [Скачать браузерную версию и исходники](https://github.com/pavelvasin/thunder-reef/archive/refs/heads/main.zip) · [Послушать музыку и звуки](docs/reef-preview.m4a)
 
 ![Молния бьёт по флагману в Пепельном заливе](docs/battle.png)
 
 ## Запуск
 
-**В браузере** — Распакуйте архив целиком и откройте `index.html` в современном браузере на компьютере. Подойдут Safari и Chrome. Игра работает без интернета, сервера и установки зависимостей. Звук включается после первого действия.
+**Онлайн** — [Откройте игру на GitHub Pages](https://pavelvasin.github.io/thunder-reef/). Скачивать файлы и входить в аккаунт не нужно.
+
+**Без интернета** — Распакуйте архив целиком и откройте `index.html` в современном браузере на компьютере. Подойдут Safari и Chrome. Игра работает без интернета, сервера и установки зависимостей. Звук включается после первого действия.
 
 **На Mac** — Распакуйте сборку для Apple Silicon и откройте `Thunder Reef.app` на macOS 13 или новее. У приложения локальная подпись без нотариального заверения Apple. Если macOS блокирует запуск, откройте браузерную версию или [соберите приложение на своём Mac](#сборка-и-тесты).
 

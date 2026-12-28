@@ -4,13 +4,15 @@
 
 Defend a lighthouse against a fleet in this single-player coastal siege. Close the gaps in your walls, line up your cannons and sink the flagship in the final wave. Have stone and time to spare? Enclose a watchtower to earn another cannon.
 
-[Download for Mac with Apple silicon](https://github.com/pavelvasin/thunder-reef/releases/latest/download/ThunderReef-macOS-arm64.zip) · [Download the browser game and source](https://github.com/pavelvasin/thunder-reef/archive/refs/heads/main.zip) · [Listen to the soundtrack and effects](docs/reef-preview.m4a)
+**[Play in your browser](https://pavelvasin.github.io/thunder-reef/)** · [Download for Mac with Apple silicon](https://github.com/pavelvasin/thunder-reef/releases/latest/download/ThunderReef-macOS-arm64.zip) · [Download the browser game and source](https://github.com/pavelvasin/thunder-reef/archive/refs/heads/main.zip) · [Listen to the soundtrack and effects](docs/reef-preview.m4a)
 
 ![A lightning strike hits the flagship in Cinder Gulf](docs/battle.png)
 
 ## Start playing
 
-**In a browser** — Extract the entire archive and open `index.html` in a modern desktop browser such as Safari or Chrome. The game runs offline without a server or extra software. Sound starts after your first interaction.
+**Online** — [Start the game on GitHub Pages](https://pavelvasin.github.io/thunder-reef/). No download or sign-in required.
+
+**Offline** — Extract the entire archive and open `index.html` in a modern desktop browser such as Safari or Chrome. The game runs offline without a server or extra software. Sound starts after your first interaction.
 
 **On a Mac** — Unzip the Apple silicon release and open `Thunder Reef.app` on macOS 13 or later. The app has a local signature and has not been notarized by Apple. If macOS blocks it, use the browser version or [build it locally](#build-and-test).
 
