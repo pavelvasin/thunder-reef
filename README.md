@@ -1,70 +1,64 @@
-# Громовой риф · Thunder Reef
+# Thunder Reef
 
-Одиночная игра о защите маяка. Залатайте пробоины, расставьте орудия и потопите флагман до конца последней волны. Расширять стены стоит и за пределы крепости. Каждая захваченная сторожевая башня даёт дополнительную пушку.
+**English** · [Русский](README.ru.md)
 
-[Скачать для Mac с Apple Silicon](https://github.com/pavelvasin/thunder-reef/releases/latest/download/ThunderReef-macOS-arm64.zip) · [Скачать исходники и браузерную версию](https://github.com/pavelvasin/thunder-reef/archive/refs/heads/main.zip) · [Послушать музыку и звуки](docs/reef-preview.m4a)
+Defend a lighthouse against a fleet in this single-player coastal siege. Close the gaps in your walls, line up your cannons and sink the flagship in the final wave. Have stone and time to spare? Enclose a watchtower to earn another cannon.
 
-![Бой у Пепельного мыса. Молния бьёт по флагману](docs/battle.png)
+[Download for Mac with Apple silicon](https://github.com/pavelvasin/thunder-reef/releases/latest/download/ThunderReef-macOS-arm64.zip) · [Download the browser game and source](https://github.com/pavelvasin/thunder-reef/archive/refs/heads/main.zip) · [Listen to the soundtrack and effects](docs/reef-preview.m4a)
 
-## Запуск
+![A lightning strike hits the flagship in Cinder Gulf](docs/battle.png)
 
-**В браузере.** Распакуйте папку целиком и откройте `index.html` в современном браузере на компьютере. Подойдут Safari и Chrome. Сервер, интернет и установка зависимостей для игры не нужны. Звук включается после первого действия.
+## Start playing
 
-**На Mac.** Готовая сборка для Apple Silicon использует AppKit и WKWebView. Приложение подписано локально без нотариального заверения Apple. Если macOS блокирует загруженную сборку, можно играть через `index.html` или собрать приложение самостоятельно.
+**In a browser** — Extract the entire archive and open `index.html` in a modern desktop browser such as Safari or Chrome. The game runs offline without a server or extra software. Sound starts after your first interaction.
 
-**Сборка из исходников.** На Mac с установленными инструментами командной строки Apple откройте терминал в корне проекта и выполните команду. Выберите новое имя, если такой файл уже существует.
+**On a Mac** — Unzip the Apple silicon release and open `Thunder Reef.app` on macOS 13 or later. The app has a local signature and has not been notarized by Apple. If macOS blocks it, use the browser version or [build it locally](#build-and-test).
 
-```sh
-./mac/build.sh "$PWD/ThunderReef.app"
-```
+**Language and saves** — English is the default. Switch between EN and RU in the main menu or settings. The game stores your language, settings, high scores and one run locally when `localStorage` is available. The app and browser keep separate saves. Starting a new coast replaces your current run.
 
-Скрипт собирает приложение для архитектуры текущего Mac, копирует игровые ресурсы и проверяет локальную подпись. Целевая система оболочки — macOS 13 и новее. Поддерживается полноэкранный режим. Поле сохраняет пропорции 16∶9, а разрешение холста адаптируется к окну и плотности пикселей вплоть до 3840 × 2160.
+## Your first wave
 
-## Первая партия
+1. Pick **Amber Bay**. Click the upper of the two glowing squares in the right wall to place the starting vertical piece. The first repair timer waits for your first successful move.
+2. Turquoise squares show protected ground. You can extend the walls around a watchtower or move on to cannons. Only new wall sections cost stone.
+3. Click free squares inside the walls to place cannons. Start the battle at any time to let the game position the rest.
+4. Hold the left mouse button over a sail to fire. The bars beneath your cannons show when they can fire again. Save lightning for a cluster of ships.
+5. Each surviving ship costs the lighthouse one life. Choose an upgrade between waves, then repair the walls before time runs out. To win, keep the light burning and sink the flagship.
 
-1. Выберите Янтарную бухту. Поставьте вертикальную секцию на верхнюю из двух подсвеченных клеток в правой стене. В первой волне таймер ждёт первого успешного хода.
-2. Бирюзовые клетки внутри замкнутой стены защищены. Можно окружить ещё и башню или сразу нажать «К орудиям». Стоимость фигуры равна числу новых секций стены. Повторное перекрытие старой кладки бесплатно.
-3. Нажмите на свободные защищённые клетки для установки пушек. Если нажать «В бой» сразу, игра сама расставит оставшиеся орудия.
-4. Удерживайте левую кнопку мыши над вражеским парусом. Следите за перезарядкой под пушками. Сберегите молнию для скопления судов. Если цель далеко от курсора, удар достанется самому прочному кораблю.
-5. Каждое судно, уцелевшее к концу боя, отнимает одну жизнь. После атаки выберите одно из трёх предложенных улучшений и восстановите оборону. Проигрыш наступает, если огонь маяка погас, ремонт не закончен вовремя или уцелел флагман.
-
-Рекорды, настройки и одна текущая партия сохраняются локально, если среда разрешает запись в `localStorage`. У приложения и браузера отдельные сохранения. Выбор нового побережья заменяет текущую партию.
-
-| Управление | Действие |
+| Control | Action |
 | --- | --- |
-| Левая кнопка | Установить стену, поставить пушку или вести огонь |
-| 1–4 | Выбрать форму секции стены |
-| R или правая кнопка | Повернуть фигуру |
-| Z | Отменить последний ход текущей фазы строительства или расстановки |
-| Enter | Перейти к орудиям или начать бой |
-| Пробел или правая кнопка в бою | Вызвать молнию |
-| Esc | Открыть паузу или вернуться назад |
-| F / M | Полный экран / звук |
+| Left click | Place a wall piece or cannon. Hold to fire in battle. |
+| 1–4 | Choose a wall shape |
+| R or right click | Rotate a wall piece |
+| Z | Undo the last wall or cannon placement in this phase |
+| Enter | Advance to cannon placement or start the battle |
+| Space or right click in battle | Call down lightning |
+| Esc | Pause or go back |
+| F / M | Toggle fullscreen / sound |
 
-## Три побережья
+## Three coasts
 
-На каждой карте свой контур суши и стен, позиции башен и состав флота. Вода и скалы недоступны для застройки.
+Each coast has its own shoreline, fortifications and watchtower positions. Plan around rocks and water when you extend your walls.
 
-| Карта | Волн | Время ремонта | Прочность флагмана | Особенность |
-| --- | ---: | ---: | ---: | --- |
-| Янтарная бухта | 4 | 36 с | 10 | Один стартовый пролом |
-| Ледяной фьорд | 5 | 29 с | 14 | Перезарядка на 15% дольше |
-| Пепельный мыс | 6 | 24 с | 18 | Флот стреляет на 20% чаще |
+| Coast | Difficulty | Waves | Repair time | Flagship HP | Local conditions |
+| --- | --- | ---: | ---: | ---: | --- |
+| Amber Bay | Easy | 4 | 36 s | 10 | One gap in the starting wall |
+| Frostholm Island | Medium | 5 | 29 s | 14 | Cannons take 15% longer to reload |
+| Cinder Gulf | Hard | 6 | 24 s | 18 | The fleet fires 20% more often |
 
-![Выбор побережья](docs/coasts.png)
+![Coast selection with all three fort layouts](docs/coasts.png)
 
-## Устройство проекта
+## Build and test
 
-- [Правила и карты](src/game.js) содержат проверку замкнутой территории, движение кораблей, выстрелы, улучшения и сохранение состояния.
-- [Отрисовка](src/render.js) использует Canvas 2D. [Интерфейс](src/interface.js) и [управление](src/main.js) связывают игровое поле, меню, мышь и клавиатуру.
-- [Музыка и эффекты](src/audio.js) синтезируются в Web Audio. Мелодия в размере 6/8 меняет темп и инструменты между меню, ремонтом и сражением. Файл в `docs` служит примером звучания.
-- [Иллюстрации](assets/) созданы для игры с помощью ImageGen. [Описание рисунков и запросы](ART.md).
-- [Приложение для macOS](mac/) включает код Swift, настройки пакета и скрипт сборки.
-
-Проверить правила с помощью Node.js 22 или новее можно из корня проекта.
+To build the [Swift and WebKit app](mac/) for your Mac, install Apple’s Command Line Tools and run this from the project root. Choose a new destination if the app already exists.
 
 ```sh
-node --test tests/game.test.js
+./mac/build.sh "$PWD/Thunder Reef.app"
 ```
 
-Тесты проверяют границу берега, окружение башен, поворот и отмену построек, работу пушек, молнии и таймеров, загрузку сохранений, условия победы и прохождение всех трёх карт.
+To test the [game rules](src/game.js), including full runs on all three coasts, use Node.js 22 or later.
+
+```sh
+node --test tests/*.test.js
+```
+
+The game uses [Canvas 2D](src/render.js) for the playfield, with separate files for [menus](src/interface.js) and [controls](src/main.js). [Web Audio](src/audio.js) synthesizes the ocean, sound effects and a score in 6/8 that changes with each phase. See the [art notes and ImageGen prompts](ART.md) for the [illustrations](assets/).

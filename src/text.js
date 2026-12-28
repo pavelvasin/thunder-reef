@@ -1,0 +1,41 @@
+// Stable source strings keep the game rules and saved games independent of the UI language.
+(() => {
+  const english={
+    'Янтарная бухта':'Amber Bay',
+    'Остров Инея':'Frostholm Island',
+    'Пепельный залив':'Cinder Gulf',
+    'Легко':'Easy','Средне':'Medium','Сложно':'Hard',
+    'Спокойное море и попутный ветер.':'Calm seas and a fair wind.',
+    'Мороз замедляет перезарядку на 15%.':'In the cold, cannons take 15% longer to reload.',
+    'Флот стреляет на 20% чаще.':'The fleet fires 20% more often.',
+    'Быстрый фитиль':'Quick Fuse',
+    'Пушки перезаряжаются на 18% быстрее.':'Reduce reload time by 18%.',
+    'Грозовой глаз':'Eye of the Storm',
+    'Ещё один удар молнии в каждой волне.':'Gain one extra lightning strike per wave.',
+    'Артель каменщиков':'Stonecutters',
+    'Ещё 6 секунд на ремонт и 3 секции стены.':'Gain 6 more seconds and 3 extra blocks for repairs.',
+    'Калёные ядра':'Hardened Shot',
+    'Каждое третье ядро наносит двойной урон.':'Every third shot deals double damage.',
+    'Светоч':'Guiding Light',
+    'Маяк восстанавливает 2 жизни. Предел растёт на 1.':'Restore 2 lives and raise the maximum by 1.',
+    'Пушечный двор':'Gun Foundry',
+    'Ещё одна пушка без захвата башни.':'Gain an extra cannon without enclosing a tower.',
+    'Стройте внутри сетки':'Build inside the grid',
+    'Выберите ровный участок суши':'Choose a clear patch of land',
+    'Место занято':'This tile is occupied',
+    'Стена уже стоит':'There is already a wall here',
+    'Не хватает камня':'Not enough stone',
+    'Маяк защищён':'Beacon secured',
+    '+1 пушка':'+1 cannon',
+    'Все пушки на позициях':'All cannons are in position',
+    'Поставьте пушку в защищённой зоне':'Place the cannon inside a protected area',
+    'Не осталось места для орудий':'No room for cannons',
+    'Флагман прорвался к маяку':'The flagship reached the lighthouse',
+    'Корабли прорвались к маяку':'The fleet broke through',
+    'Стена вокруг маяка осталась разомкнутой':'The lighthouse wall still had a gap',
+    'Игра сохранится только до закрытия окна':'This run will only last until you close the window',
+    'Используйте полноэкранный режим окна':'Use the fullscreen control on the window',
+    'Цельтесь в корабли справа':'Aim at a ship'
+  };
+  window.ReefText={translate:(text,lang='en')=>lang==='ru'?text:(english[text]??text)};
+})();

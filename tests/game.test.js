@@ -38,8 +38,8 @@ test('grid centres round-trip at all edges', () => {
 
 test('each shoreline permits its own headlands and rejects rock and sea tiles', () => {
   assert.deepEqual(maps.map((_, i) => land(i, 16, 9)), [true, false, false]);
-  assert.deepEqual(maps.map((_, i) => land(i, 16, 7)), [false, true, true]);
-  assert.deepEqual(maps.map((_, i) => land(i, 17, 2)), [false, false, true]);
+  assert.deepEqual(maps.map((_, i) => land(i, 4, 11)), [true, true, true]);
+  assert.deepEqual(maps.map((_, i) => land(i, 17, 0)), [false, false, true]);
   for (const [index, map] of maps.entries()) {
     const s = new Siege(index, 42);
     s.select(3);
@@ -51,9 +51,11 @@ test('each shoreline permits its own headlands and rejects rock and sea tiles', 
     for (const [y, [left, right]] of map.shore.entries()) {
       assert.ok(s.build(left - 1, y));
       assert.ok(s.build(right + 1, y));
-      assert.equal(s.zone[id(right, y)], -1);
-      assert.equal(s.build(right, y), '');
-      s.undo();
+      if(!s.walls[id(right,y)]) assert.equal(s.zone[id(right, y)], -1);
+      if (!s.walls[id(right, y)] && !s.forts.includes(id(right, y)) && !s.ruins[id(right, y)]) {
+        assert.equal(s.build(right, y), '');
+        s.undo();
+      }
     }
     assert.equal(s.stock, 22);
     repair(s);
@@ -354,3 +356,32 @@ for (const [index, map] of maps.entries()) {
     assert.ok(s.events.some(e => e.name === 'win'));
   });
 }
+
+test('only Cinder Gulf allows the vanguard to sail and take fire inside the inlet', () => {
+  const shots = [];
+  for (let index=0;index<maps.length;index++) {
+    const s=battle(index);
+    for(let frame=0;frame<360;frame++)s.tick(1/60);
+    const lead=s.fleet.reduce((a,b)=>a.x<b.x?a:b);
+    assert.equal(lead.x<700,index===2);
+    assert.equal(s.canAim(lead.x,lead.y),true);
+    s.fire(595,425);
+    shots.push(s.shotsFired);
+  }
+  assert.deepEqual(shots,[0,0,1]);
+});
+
+test('both outlying towers can be enclosed on every shoreline', () => {
+  for(const [index,config] of maps.entries()){
+    const s=new Siege(index);
+    repair(s);
+    for(const [x,y] of config.towers){
+      for(const [u,v] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){
+        assert.ok(land(index,u,v));
+        if(!s.walls[id(u,v)])assert.equal(s.build(u,v),'');
+      }
+    }
+    assert.equal(s.towers,2);
+    assert.equal(s.capacity,5);
+  }
+});

@@ -1,7 +1,22 @@
 import AppKit
 import WebKit
 
-private let gameName = "Громовой риф"
+private enum Language: String {
+    case en, ru
+
+    var gameName: String { self == .ru ? "Громовой риф" : "Thunder Reef" }
+    var windowMenu: String { self == .ru ? "Окно" : "Window" }
+    var hide: String { self == .ru ? "Скрыть «\(gameName)»" : "Hide \(gameName)" }
+    var quit: String { self == .ru ? "Завершить «\(gameName)»" : "Quit \(gameName)" }
+    var minimize: String { self == .ru ? "Свернуть" : "Minimize" }
+    var zoom: String { self == .ru ? "Изменить масштаб окна" : "Zoom" }
+    var close: String { self == .ru ? "Закрыть" : "Close" }
+
+    func fullScreen(_ active: Bool) -> String {
+        if active { return self == .ru ? "Выйти из полноэкранного режима" : "Exit Full Screen" }
+        return self == .ru ? "Перейти в полноэкранный режим" : "Enter Full Screen"
+    }
+}
 
 /// The web build owns the playfield, saves, sound, and shortcuts.
 @MainActor
@@ -15,13 +30,15 @@ private final class GameApp: NSObject, NSApplicationDelegate, NSWindowDelegate,
     private var window: NSWindow!
     private var game: GameView!
     private var startPage: URL!
+    private var language: Language = .en
+    private var fullScreenItem: NSMenuItem!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard let page = Bundle.main.url(forResource: "index", withExtension: "html",
                                          subdirectory: "Game") else {
             let alert = NSAlert()
-            alert.messageText = "Файлы игры отсутствуют"
-            alert.informativeText = "Установите «\(gameName)» заново."
+            alert.messageText = "Game files are missing"
+            alert.informativeText = "Please reinstall Thunder Reef."
             alert.runModal()
             NSApp.terminate(nil)
             return
@@ -35,6 +52,7 @@ private final class GameApp: NSObject, NSApplicationDelegate, NSWindowDelegate,
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.userContentController.add(self, name: "fullscreen")
+        configuration.userContentController.add(self, name: "language")
         game = GameView(frame: size, configuration: configuration)
         game.navigationDelegate = self
         game.underPageBackgroundColor = NSColor(srgbRed: 0.03, green: 0.08, blue: 0.12, alpha: 1)
@@ -42,7 +60,6 @@ private final class GameApp: NSObject, NSApplicationDelegate, NSWindowDelegate,
 
         window = NSWindow(contentRect: size, styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
-        window.title = gameName
         window.appearance = NSAppearance(named: .darkAqua)
         window.backgroundColor = game.underPageBackgroundColor
         window.contentMinSize = NSSize(width: 800, height: 450)
@@ -60,22 +77,29 @@ private final class GameApp: NSObject, NSApplicationDelegate, NSWindowDelegate,
     }
 
     private func installMenus() {
+        window.title = language.gameName
         let bar = NSMenu()
-        let application = NSMenu(title: gameName)
-        bar.addItem(withTitle: gameName, action: nil, keyEquivalent: "").submenu = application
-        application.addItem(withTitle: "Скрыть «\(gameName)»", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        let application = NSMenu(title: language.gameName)
+        bar.addItem(withTitle: language.gameName, action: nil, keyEquivalent: "").submenu = application
+        application.addItem(withTitle: language.hide, action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         application.addItem(.separator())
-        application.addItem(withTitle: "Завершить «\(gameName)»", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        let windows = NSMenu(title: "Окно")
-        bar.addItem(withTitle: "Окно", action: nil, keyEquivalent: "").submenu = windows
-        windows.addItem(withTitle: "Свернуть", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
-        windows.addItem(withTitle: "Изменить масштаб окна", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
-        let fullscreen = windows.addItem(withTitle: "Полный экран", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
-        fullscreen.keyEquivalentModifierMask = [.control, .command]
+        application.addItem(withTitle: language.quit, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let windows = NSMenu(title: language.windowMenu)
+        bar.addItem(withTitle: language.windowMenu, action: nil, keyEquivalent: "").submenu = windows
+        windows.addItem(withTitle: language.minimize, action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        windows.addItem(withTitle: language.zoom, action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        fullScreenItem = windows.addItem(withTitle: language.fullScreen(window.styleMask.contains(.fullScreen)),
+                                         action: #selector(toggleGameFullScreen(_:)), keyEquivalent: "f")
+        fullScreenItem.target = self
+        fullScreenItem.keyEquivalentModifierMask = [.control, .command]
         windows.addItem(.separator())
-        windows.addItem(withTitle: "Закрыть", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        windows.addItem(withTitle: language.close, action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         NSApp.mainMenu = bar
         NSApp.windowsMenu = windows
+    }
+
+    @objc private func toggleGameFullScreen(_ sender: Any?) {
+        window.toggleFullScreen(sender)
     }
 
     // A game has one document. Assets may load beneath Game/, but even a
@@ -92,15 +116,26 @@ private final class GameApp: NSObject, NSApplicationDelegate, NSWindowDelegate,
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.webView === game, message.frameInfo.isMainFrame, isGamePage(game.url),
-              message.name == "fullscreen", message.body as? String == "toggle" else { return }
-        window.toggleFullScreen(nil)
+        guard message.webView === game, message.frameInfo.isMainFrame,
+              isGamePage(game.url ?? message.frameInfo.request.url),
+              let value = message.body as? String else { return }
+        switch message.name {
+        case "fullscreen" where value == "toggle":
+            toggleGameFullScreen(nil)
+        case "language":
+            guard let selected = Language(rawValue: value), selected != language else { return }
+            language = selected
+            installMenus()
+        default:
+            break
+        }
     }
 
     func windowDidEnterFullScreen(_ notification: Notification) { notifyFullscreen(true) }
     func windowDidExitFullScreen(_ notification: Notification) { notifyFullscreen(false) }
 
     private func notifyFullscreen(_ active: Bool) {
+        fullScreenItem.title = language.fullScreen(active)
         game.evaluateJavaScript("window.dispatchEvent(new CustomEvent('reef-fullscreen',{detail:\(active)}))")
     }
 

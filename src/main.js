@@ -17,6 +17,7 @@
   let saved=loadSave(), game=null, mode='home', previous='', history=[], scale=1;
   let full=false, aim=null, pressed=false, message=0, storageWarning=false, lastSave=0, lastTime=0;
   const settings={
+    lang:read('lang')==='ru'?'ru':'en',
     volume:read('volume')===null ? .5 : Math.min(1,Math.max(0,Number(read('volume'))||0)),
     calm:read('calm')===null?matchMedia('(prefers-reduced-motion: reduce)').matches:read('calm')==='true'
   };
@@ -26,10 +27,18 @@
   stage.classList.toggle('reduced',settings.calm);
   function say(msg){
     if(!msg)return;
-    toast.textContent=msg;
+    toast.textContent=ReefText.translate(msg,settings.lang);
     toast.classList.add('visible');
     clearTimeout(message);
     message=setTimeout(()=>toast.classList.remove('visible'),1900);
+  }
+  function language(){
+    const ru=settings.lang==='ru';
+    document.documentElement.lang=settings.lang;
+    document.title=ru?'Громовой риф':'Thunder Reef';
+    stage.setAttribute('aria-label',document.title);
+    scene.setAttribute('aria-label',ru?'Побережье, крепость и флот':'Coast, fortress and fleet');
+    window.webkit?.messageHandlers?.language?.postMessage(settings.lang);
   }
   function fit() {
     scale=Math.min(window.innerWidth/1600,window.innerHeight/900);
@@ -113,6 +122,7 @@
   function processEvents(){
     if(!game)return;
     for(const ev of game.events.splice(0)){
+      if(ev.name==='repair' && ev.data)ev.data=ReefText.translate(ev.data,settings.lang);
       view.effect(ev);
       sound.play(ev.name==='breach'?'hit':ev.name,ev.x==null?0:(ev.x-800)/1000);
     }
@@ -123,6 +133,11 @@
     else {layout();save();}
   }
   function act(a){
+    if(a==='language'){
+      settings.lang=settings.lang==='ru'?'en':'ru';
+      write('lang',settings.lang);
+      language();view.reset();layout();return;
+    }
     if(a==='back'){back();return;}
     if(a==='home'){home();return;}
     if(a==='sound'){volume(settings.volume?0:oldVolume);layout();return;}
@@ -146,7 +161,7 @@
   function pointer(e){
     const box=scene.getBoundingClientRect();
     aim={x:(e.clientX-box.left)/scale,y:(e.clientY-box.top)/scale};
-    scene.style.cursor=game?.phase==='battle'&&aim.x>=795?'none':'default';
+    scene.style.cursor=game?.phase==='battle'&&game.canAim(aim.x,aim.y)?'none':'default';
   }
   document.addEventListener('click',e=>{
     const b=e.target.closest('[data-act]');
@@ -173,7 +188,7 @@
     if(e.button===2 || e.ctrlKey){act(game.phase==='battle'?'bolt':'rotate');return;}
     if(e.button!==0)return;
     if(game.phase==='battle'){
-      if(aim.x<795){say('Цельтесь в корабли справа');return;}
+      if(!game.canAim(aim.x,aim.y)){say('Цельтесь в корабли справа');return;}
       pressed=true;game.fire(aim.x,aim.y);processEvents();
     }else{
       const pos=cellAt(aim.x,aim.y);
@@ -224,5 +239,5 @@
     view.render(game,mode?null:aim,mode && game?0:dt,settings.calm);
     requestAnimationFrame(loop);
   }
-  fit();screen('home');requestAnimationFrame(loop);
+  language();fit();screen('home');requestAnimationFrame(loop);
 })();

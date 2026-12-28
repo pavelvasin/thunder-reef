@@ -2,9 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleDevelopmentRegion</key><string>ru</string>
-    <key>CFBundleDisplayName</key><string>Громовой риф</string>
-    <key>CFBundleName</key><string>Громовой риф</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleDisplayName</key><string>Thunder Reef</string>
+    <key>CFBundleName</key><string>Thunder Reef</string>
     <key>CFBundleExecutable</key><string>ThunderReef</string>
     <key>CFBundleIdentifier</key><string>game.thunderreef.desktop</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>

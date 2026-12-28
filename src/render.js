@@ -75,7 +75,7 @@
       const t=time*(.95+k*.1)+k;
       const a=Math.max(0,sin(t));
       if(a<.22)continue;
-      const px=x+cos(t)*11-7,py=y+sin(t)*2;
+      const px=(map===2 && y>305 && y<555 ? 540+(x-920)*1.48 : x)+cos(t)*11-7,py=y+sin(t)*2;
       c.globalAlpha=a*a*.55;
       ellipse(px,py,(2+r)*a,.95,'#ddffff');
       if(a>.9 && k<3){
@@ -314,7 +314,7 @@
     paintFX(dt);wind(g.map);c.restore();
     if(flash>0 && !calm){c.fillStyle='rgba(178,239,255,'+flash+')';c.fillRect(0,0,1600,900);}
     flash=Math.max(0,flash-dt);
-    if(g.phase==='battle' && mouse && mouse.x>=795)crosshair(mouse.x,mouse.y);
+    if(g.phase==='battle' && mouse && g.canAim(mouse.x,mouse.y))crosshair(mouse.x,mouse.y);
   }
   window.ReefView={resize,render,effect,sprite,reset(){fx=[];shake=flash=0;}};
 })();

@@ -15,17 +15,17 @@
       shore:[[1,14],[1,13],[0,13],[0,15],[0,16],[0,15],[0,14],
              [0,14],[0,15],[0,16],[0,15],[0,14],[1,13],[1,13]],
       hint:'Спокойное море и попутный ветер.'},
-    {art:'ice', name:'Ледяной фьорд', level:'Средне', waves:5, seconds:29, bossHp:14,
-      outline:[[4,2],[10,2],[10,3],[13,3],[13,8],[11,8],[11,10],[4,10]],
-      home:[8,6], towers:[[2,5],[6,12]], holes:[[6,2],[7,2],[4,5],[4,6]],
-      shore:[[1,14],[0,16],[0,15],[0,14],[0,14],[0,15],[0,15],
-             [0,16],[0,15],[0,14],[0,14],[0,15],[0,15],[1,14]],
+    {art:'ice', name:'Остров Инея', level:'Средне', waves:5, seconds:29, bossHp:14,
+      outline:[[4,2],[10,2],[10,3],[12,3],[12,8],[10,8],[10,9],[4,9]],
+      home:[8,6], towers:[[2,5],[7,11]], holes:[[6,2],[7,2],[4,5],[4,6]],
+      shore:[[2,12],[2,13],[2,13],[1,13],[0,14],[0,13],[0,13],
+             [1,13],[2,13],[2,12],[3,12],[4,11],[4,9],[7,9]],
       hint:'Мороз замедляет перезарядку на 15%.'},
-    {art:'lava', name:'Пепельный мыс', level:'Сложно', waves:6, seconds:24, bossHp:18,
-      outline:[[2,2],[6,2],[6,1],[9,1],[9,3],[10,3],[10,7],[12,7],[12,9],[9,9],[9,10],[4,10],[4,8],[1,8],[1,4],[2,4]],
-      home:[6,6], towers:[[12,4],[7,12]], holes:[[3,2],[4,2],[10,4],[10,5],[6,10],[7,10]],
-      shore:[[1,15],[0,16],[0,17],[0,15],[0,15],[0,15],[0,16],
-             [0,17],[0,15],[0,14],[0,14],[0,15],[1,16],[1,16]],
+    {art:'lava', name:'Пепельный залив', level:'Сложно', waves:6, seconds:24, bossHp:18,
+      outline:[[0,3],[2,3],[2,1],[6,1],[6,3],[4,3],[4,10],[6,10],[6,12],[2,12],[2,10],[0,10]],
+      home:[2,6], towers:[[8,1],[8,12]], holes:[[3,1],[4,1],[4,5],[4,6],[2,11],[2,12]],
+      shore:[[4,17],[0,10],[0,9],[0,6],[0,5],[0,5],[0,4],
+             [0,4],[0,5],[0,5],[0,6],[0,9],[1,10],[2,11]],
       hint:'Флот стреляет на 20% чаще.'}
   ];
   function land(mapIndex,x,y) {
@@ -134,9 +134,20 @@
       return order.map((lane,j)=>{
         const kind=final && j===1 ? 2 : (j < Math.floor((this.wave+this.map)/2) + (final?1:0) ? 1 : 0);
         const spec=ships[kind];
-        const y=218+423*lane/(count-1);
-        const target=983+((lane+1)%2)*263+this.random()*35;
-        const x=target+156+this.random()*52;
+        let y=218+423*lane/(count-1);
+        let target=983+((lane+1)%2)*263+this.random()*35;
+        let x=target+156+this.random()*52;
+        // A curved line off the island. In the gulf the vanguard sails
+        // between the two capes while the rear guard protects its mouth.
+        if(this.map===1){
+          target-=95+60*Math.abs(lane/(count-1)-.5);
+          x=target+160+this.random()*48;
+        } else if(this.map===2) {
+          const formations=[[1320,1170,205],[1070,750,302],[1430,1240,405],
+            [845,570,425],[1170,820,551],[1435,1270,632],[1125,952,430],[1445,1360,299]];
+          [x,target,y]=formations[lane];
+          x+=this.random()*18;
+        }
         const hp=kind===2?this.config.bossHp:spec.hp;
         return {kind,uid:j+1,x,y,y0:y,target,hp,max:hp,flash:0,
           delay:2+this.random()*2+j*.25,offset:this.random()*6,wind:1+this.random()*.26};
@@ -225,8 +236,12 @@
       }
       return best;
     }
+    canAim(x,y) {
+      if(this.map===2)return x>=(y<230 || y>628?800:390);
+      return x>=(this.map===1?740:795);
+    }
     fire(x,y) {
-      if(this.phase!=='battle' || this.resolving || x<795 || this.shootDelay>0)return;
+      if(this.phase!=='battle' || this.resolving || !this.canAim(x,y) || this.shootDelay>0)return;
       const gun=this.guns.find(g=>g.cool<=0);
       if(!gun)return;
       const [sx,sy]=point(gun.i);
