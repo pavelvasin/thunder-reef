@@ -17,7 +17,7 @@
   }
   let storageWarning=false;
   let saved=loadSave(), game=null, mode='home', previous='', history=[], scale=1;
-  let full=false, aim=null, fast=false, message=0, lastSave=0, lastTime=0;
+  let full=false, aim=null, message=0, lastSave=0, lastTime=0;
   const settings={
     lang:read('lang')==='ru'?'ru':'en',
     volume:read('volume')===null ? .5 : Math.min(1,Math.max(0,Number(read('volume'))||0)),
@@ -81,7 +81,7 @@
   function screen(next,remember=false){
     if(remember)history.push(mode);
     mode=next;
-    fast=false;aim=null;
+    aim=null;
     toast.classList.remove('visible');
     sound.scene(game && !mode?(game.phase==='battle'?'battle':'build'):'menu');
     layout();
@@ -160,7 +160,11 @@
     if(a.startsWith('upgrade-'))game.choose(a.slice(8));
     else if(mode)return;
     else if(a==='skip')game.skip();
-    else if(a==='lock')say(game.lock());
+    else if(a==='lock'){
+      const error=game.lock();
+      if(error){say(error);sound.play('error');return;}
+      toast.classList.remove('visible');
+    }
     else if(a==='arm')game.arm();
     else if(a==='battle')game.battle();
     else if(a==='undo')game.undo();
@@ -173,7 +177,7 @@
     aim={x:(e.clientX-box.left)/scale,y:(e.clientY-box.top)/scale};
     if(game?.phase==='build'){
       const pos=cellAt(aim.x,aim.y);
-      if(Reef.valid(...pos))game.steer(pos[0]);
+      if(Reef.valid(...pos))game.steer(...pos);
     }
     scene.style.cursor=game?.phase==='battle'&&game.canAim(aim.x,aim.y)?'none':'default';
   }
@@ -203,15 +207,18 @@
     if(game.phase==='battle'){
       if(!game.canAim(aim.x,aim.y)){say('Цельтесь в корабли справа');return;}
       if(game.fire(aim.x,aim.y)){processEvents();save();}
+    }else if(game.phase==='build'){
+      if(!Reef.valid(...cellAt(aim.x,aim.y))){say('Стройте внутри сетки');return;}
+      act('lock');
     }else{
-      const pos=cellAt(aim.x,aim.y);
-      const err=game.phase==='build'?game.build(Reef.valid(...pos)?game.column:pos[0],pos[1]):game.mount(...pos);
+      const err=game.mount(...cellAt(aim.x,aim.y));
       if(err){say(err);sound.play('error');}
       else {toast.classList.remove('visible');refresh();}
     }
   });
+  const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
   window.addEventListener('keydown',e=>{
-    if(e.metaKey || e.altKey || e.ctrlKey || (e.repeat && !['ArrowLeft','ArrowRight'].includes(e.code)))return;
+    if(e.metaKey || e.altKey || e.ctrlKey || (e.repeat && !arrows[e.code]))return;
     sound.unlock();
     if(e.code==='Escape'){e.preventDefault();back();return;}
     if(e.target.matches('input'))return;
@@ -222,21 +229,20 @@
       return;
     }
     if(game.phase==='build'){
-      if(e.code==='ArrowLeft' || e.code==='ArrowRight'){
+      const step=arrows[e.code];
+      if(step){
         e.preventDefault();aim=null;
-        game.steer(game.column+(e.code==='ArrowLeft'?-1:1));return;
+        game.steer(game.column+step[0],game.row+step[1]);return;
       }
-      if(e.code==='ArrowDown'){e.preventDefault();fast=true;return;}
       if(e.code==='Space'){e.preventDefault();act('lock');return;}
     }
-    const commands={KeyP:'pause',KeyR:'rotate',ArrowUp:'rotate',KeyZ:'undo',KeyX:'skip'};
+    const commands={KeyP:'pause',KeyR:'rotate',KeyZ:'undo',KeyX:'skip'};
     if(e.code==='Space' && game.phase==='battle'){e.preventDefault();act('bolt');}
     else if(e.code==='Enter' && !e.target.matches('button')){
       if(game.phase==='build' && game.secure)act('arm');
       else if(game.phase==='arm')act('battle');
     } else if(commands[e.code])act(commands[e.code]);
   });
-  window.addEventListener('keyup',e=>{if(e.code==='ArrowDown')fast=false;});
   const suspend=()=>{if(game&&!mode){save();screen('pause',true);}};
   window.addEventListener('blur',suspend);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();lastTime=0;});
@@ -250,11 +256,9 @@
     const dt=lastTime?Math.min(.12,(now-lastTime)/1000):0;
     lastTime=now;
     if(game && !mode){
-      const serial=game.serial, opening=game.phase==='build' && game.opening;
-      game.tick(dt,fast);
+      game.tick(dt);
       processEvents();
       if(previous!==game.phase)phaseChange();
-      else if(serial!==game.serial || (opening && !game.opening)){layout();save();}
       if(!mode){
         ui.update(game,aim);
         if(now-lastSave>1400)save();

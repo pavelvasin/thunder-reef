@@ -127,7 +127,7 @@
       this.forts=[m.home,...m.towers].map(([x,y])=>id(x,y));
       this.wave=1;
       this.burning=Array(W*H).fill(0);
-      this.campaignScore=this.serial=0;
+      this.campaignScore=0;
       this.hp=this.maxHp=3;
       this.score=this.kills=this.shotsFired=0;
       this.perks=Object.fromEntries(upgrades.map(u=>[u.key,0]));
@@ -157,8 +157,6 @@
     scan(){this.zone=territory(this.walls,this.forts);}
     get next(){return this.queue[0];}
     get shape(){return shapes[this.piece][this.rot];}
-    get row(){return Math.floor(this.fall);}
-    get opening(){return !this.started && this.row<=this.config.holes[0][1];}
     beginBuild() {
       this.phase='build';
       this.scan();
@@ -173,7 +171,7 @@
       this.fleet=this.makeFleet();
       this.shootDelay=this.elapsed=this.resolving=0;
       this.queue=[];
-      this.column=this.config.holes[0][0];
+      [this.column,this.row]=this.config.holes[0];
       this.spawn();
     }
     spawn() {
@@ -188,28 +186,24 @@
         this.queue.push(...bag);
       }
       this.piece=this.queue.shift();
-      this.rot=this.fall=0;
-      // A brief entry delay makes repairs at the very top reachable by keyboard.
-      this.entry=this.started?1:0;
-      this.dropTo=null;
-      this.column=Math.min(this.column,W-this.shape.width);
-      this.serial++;
+      this.rot=0;
+      this.steer(this.column,this.row);
     }
-    steer(x){
-      if(this.phase==='build' && this.dropTo===null && Number.isInteger(x))
-        this.column=Math.max(0,Math.min(W-this.shape.width,x));
+    // Moving and rotating only affect the preview. Placement is always explicit.
+    steer(x,y) {
+      if(this.phase!=='build' || !Number.isInteger(x) || !Number.isInteger(y))return;
+      this.column=Math.max(0,Math.min(W-this.shape.width,x));
+      this.row=Math.max(0,Math.min(H-this.shape.height,y));
     }
     rotate() {
-      if(this.phase!=='build' || this.dropTo!==null)return;
-      const rot=(this.rot+1)%4;
-      if(this.row+shapes[this.piece][rot].height>H)return;
-      this.rot=rot;
-      this.steer(this.column);
+      if(this.phase!=='build')return;
+      this.rot=(this.rot+1)%4;
+      this.steer(this.column,this.row);
       this.started=true;
       this.event('rotate');
     }
     skip(){
-      if(this.phase!=='build' || this.dropTo!==null)return;
+      if(this.phase!=='build')return;
       this.started=true;
       this.spawn();
     }
@@ -219,7 +213,6 @@
       const add=ids.filter(i=>!this.walls[i]);
       let error='';
       if(cells.some(([a,b])=>!valid(a,b))) error='Стройте внутри сетки';
-      else if(y<this.row) error='Фигура уже прошла этот ряд';
       else if(cells.some(([a,b])=>!land(this.map,a,b))) error='Выберите ровный участок суши';
       else if(ids.some(i=>this.burning[i])) error='Клетка горит до конца ремонта';
       else if(ids.some(i=>this.forts.includes(i)||this.guns.some(g=>g.i===i))) error='Место занято';
@@ -227,34 +220,14 @@
       else if(add.length>this.stock) error='Не хватает камня';
       return {cells,add,error};
     }
-    // A piece descends above the fort. It can be set on any clear patch
-    // below it, or left to land automatically at the last buildable row.
-    landing(){
-      for(let y=H-this.shape.height;y>=this.row;y--)
-        if(!this.preview(this.column,y).error)return y;
-      return null;
-    }
-    aimRow(x,y){
-      const [a,b]=this.config.holes[0];
-      if(this.opening && x===a && y>=b && y<b+4)return b;
-      return y;
-    }
-    build(x,y) {
-      if(this.phase!=='build' || this.dropTo!==null)return;
-      y=this.aimRow(x,y);
-      const {error}=this.preview(x,y);
+    lock(){return this.build(this.column,this.row);}
+    build(x,y){
+      if(this.phase!=='build')return;
+      const {add,error}=this.preview(x,y);
       if(error)return error;
-      this.column=x;
-      this.dropTo=y;
-      if(y===this.row)return this.lock();
-      return '';
-    }
-    lock(){
-      if(this.phase!=='build' || (this.dropTo!==null && this.row!==this.dropTo))return;
-      const {add,error}=this.preview(this.column,this.row);
-      if(error)return error;
+      this.steer(x,y);
       const before=this.secure, towers=this.towers;
-      this.history.push({piece:this.piece,rot:this.rot,change:add.map(i=>[i,this.ruins[i]])});
+      this.history.push({piece:this.piece,rot:this.rot,x,y,change:add.map(i=>[i,this.ruins[i]])});
       add.forEach(i=>{this.walls[i]=1;this.ruins[i]=0;});
       this.stock-=add.length;
       this.started=true;
@@ -265,38 +238,15 @@
       this.spawn();
       return '';
     }
-    tickBuild(dt,fast){
-      if(fast || this.dropTo!==null)this.entry=0;
-      if(this.entry>0){
-        const delay=Math.min(this.entry,dt);
-        this.entry-=delay;
-        dt-=delay;
-        if(!dt)return;
-      }
-      const target=this.dropTo??this.landing();
-      const floor=target??(H-this.shape.height);
-      const speed=this.dropTo!==null?60:fast?12:!this.started?1.32:this.map<3?1.95:2.55;
-      this.fall+=dt*speed;
-      // A short locking delay leaves time to slide or rotate at the bottom.
-      if(this.fall>=floor+(this.dropTo===null ? .92 : 0)) {
-        this.fall=floor;
-        if(target===null)this.skip();
-        else this.lock();
-      }
-    }
     undo(){
-      if(this.phase==='build' && this.dropTo!==null){this.dropTo=null;return;}
       if(this.phase==='build' && this.history.length) {
-        const {piece,rot,change}=this.history.pop();
+        const {piece,rot,x,y,change}=this.history.pop();
         change.forEach(([i,r])=>{this.walls[i]=0;this.ruins[i]=r;});
         this.stock+=change.length;
         this.queue.unshift(this.piece);
         this.piece=piece;
         this.rot=rot;
-        this.fall=0;
-        this.entry=1;
-        this.serial++;
-        this.steer(this.column);
+        this.steer(x??this.column,y??this.row);
         this.scan();
       } else if(this.phase==='arm' && this.history.length) {
         this.history.pop();
@@ -304,7 +254,7 @@
       }
     }
     arm(){
-      if(this.phase!=='build'||!this.secure || this.dropTo!==null)return;
+      if(this.phase!=='build'||!this.secure)return;
       this.guns=this.active;
       this.history=[];
       this.phase='arm';
@@ -367,13 +317,12 @@
       if(key==='heart'){this.maxHp++;this.hp=Math.min(this.hp+2,this.maxHp);}
       this.wave++;this.beginBuild();this.event('repair');
     }
-    tick(dt,fast=false) {
+    tick(dt) {
       if(!['build','battle'].includes(this.phase))return;
       const before=Math.ceil(this.timer);
       this.timer=Math.max(0,this.timer-dt);
       if(before<=6 && Math.ceil(this.timer)!==before)this.event('tick');
       if(this.phase==='build') {
-        this.tickBuild(dt,fast);
         if(!this.timer){
           if(this.secure)this.arm();
           else this.lose('Стена вокруг маяка осталась разомкнутой');
@@ -385,10 +334,18 @@
     snapshot(){return JSON.stringify({...this,events:[]});}
     static restore(data) {
       const s=JSON.parse(data);
+      // In 1.1.0 a save could capture a descending piece. Keep its intended
+      // position as a preview and wait for the player to confirm placement.
+      if(s && !Object.hasOwn(s,'row') && Number.isFinite(s.fall)){
+        s.row=s.dropTo??Math.floor(s.fall);
+        delete s.fall;
+        delete s.dropTo;
+        delete s.entry;
+        delete s.serial;
+      }
       if(!validSave(s))throw Error('Invalid save');
       Object.setPrototypeOf(s,Siege.prototype);
       s.events=[];
-      if(s.dropTo!==null && s.preview(s.column,s.dropTo).error)throw Error('Invalid save');
       s.scan();
       return s;
     }
@@ -405,14 +362,12 @@
     if(!['build','arm','battle','reward'].includes(s.phase) || !int(s.wave,1,m.waves)
       || !int(s.seed,0,4294967295) || !int(s.maxHp,3,5) || !int(s.hp,1,s.maxHp)
       || !int(s.piece,0,pieces.length-1) || !int(s.rot,0,3) || typeof s.started!=='boolean'
-      || !['score','campaignScore','serial','kills','shotsFired','stock','bolts'].every(k=>int(s[k]))
+      || !['score','campaignScore','kills','shotsFired','stock','bolts'].every(k=>int(s[k]))
       || !finite(s,['timer','limit','shootDelay','elapsed','resolving']) || s.timer<0 || s.timer>s.limit
       || !upgrades.every(u=>int(s.perks?.[u.key],0,u.key==='ball'?1:2)))return false;
     const shape=shapes[s.piece][s.rot];
-    if(!int(s.column,0,W-shape.width) || !Number.isFinite(s.entry) || s.entry<0 || s.entry>1
-      || !Number.isFinite(s.fall) || s.fall<0 || Math.floor(s.fall)>H-shape.height
+    if(!int(s.column,0,W-shape.width) || !int(s.row,0,H-shape.height)
       || !Array.isArray(s.queue) || !s.queue.length || !s.queue.every(n=>int(n,0,pieces.length-1))
-      || (s.dropTo!==null && (s.phase!=='build' || !int(s.dropTo,Math.floor(s.fall),H-shape.height)))
       || !list(s.burning,W*H) || !s.burning.every((v,i)=>v===0 ||
         (v===s.wave+Number(['battle','reward'].includes(s.phase)) && onLand(i) && s.ruins?.[i]===1)))return false;
     if(!list(s.forts,3) || ![m.home,...m.towers].every((xy,j)=>s.forts[j]===id(...xy))

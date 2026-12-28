@@ -64,6 +64,21 @@ test('results add carried score and never continue across campaign boundaries',(
     assert.equal(win.includes('data-act="campaign1"'),i===2);
   }
 });
+test('construction explains free placement and shows the current and next pieces',()=>{
+  for(const lang of ['en','ru']){
+    const g=new Reef.Siege(0,42);
+    const hud=()=>ReefUI.hud(g,{lang},false);
+    const first=hud();
+    assert.match(first,lang==='en'?/Now.*Next/:/Сейчас.*Далее/);
+    assert.match(first,lang==='en'?/top tile of the gap/:/верхней клетке пролома/);
+    g.rotate();
+    const help=ReefUI.screen('help',null,null,{lang},[],false);
+    for(const text of [help,hud()]){
+      assert.match(text,lang==='en'?/mouse or arrow keys/:/мышью или стрелками/);
+      assert.match(text,lang==='en'?/Click or press Space/:/Щелчок или пробел/);
+    }
+  }
+});
 test('construction shows two four-block previews and localized fire warnings',()=>{
   const g=new Reef.Siege(7,42);
   g.burning[0]=1;

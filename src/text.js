@@ -15,7 +15,6 @@
     'С третьей волны могут гореть сразу две клетки.':'From wave three, two tiles can burn at once.',
     'В шторм флот стреляет на 25% чаще.':'The storm makes the fleet fire 25% more often.',
     'Клетка горит до конца ремонта':'This tile burns until repairs end',
-    'Фигура уже прошла этот ряд':'The piece has already passed this row',
     'Легко':'Easy','Средне':'Medium','Сложно':'Hard',
     'Спокойное море и попутный ветер.':'Calm seas and a fair wind.',
     'Мороз замедляет перезарядку на 15%.':'In the cold, cannons take 15% longer to reload.',

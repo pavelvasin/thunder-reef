@@ -100,9 +100,9 @@
       case 'maps':return panel(title(brand,t('Choose a Campaign','Выберите кампанию'))+campaigns(t,cleared));
       case 'coasts0':case 'coasts1':return panel(coasts(mode==='coasts1'?1:0,t,tr,records,cleared,saved));
       case 'help':return panel(title(t('Coastal Defense Manual','Наставление коменданту'),help)+'<div class="rules">'+
-        rule('wall',t('Steer the falling blocks','Управляйте падающей фигурой'),t(
-          'Move with the mouse or ← →. Rotate with R, ↑ or right-click. Click a row below to drop there, or press Space to lock in place. Hold ↓ to fall faster. Z undoes a move. X skips a piece.',
-          'Двигайте фигуру мышью или ← →. Поворот — R, ↑ или правая кнопка мыши. Щёлкните ниже, чтобы сбросить фигуру туда. Пробел ставит её на месте. ↓ ускоряет падение, Z отменяет ход, X пропускает фигуру.'))+
+        rule('wall',t('Place wall pieces','Ставьте участки стены'),t(
+          'Move the piece anywhere with the mouse or arrow keys. Rotate with R or right-click. Click or press Space to place it. Next shows the upcoming piece. X skips a piece and Z undoes a move.',
+          'Перемещайте фигуру по всему полю мышью или стрелками. Для поворота нажмите R или правую кнопку мыши. Щелчок или пробел ставит фигуру. В окне «Далее» видна следующая. X пропускает фигуру, Z отменяет ход.'))+
         rule('cannon',t('Arm the coast','Укрепите берег'),t(
           'Seal the golden gaps around the lighthouse. Pieces can overlap walls. Each watchtower you enclose grants another cannon. Place guns inside the walls or let them deploy automatically.',
           'Закройте золотые проломы вокруг маяка. Фигуры можно накладывать на стены. Каждая окружённая башня даёт ещё одну пушку. Расставьте пушки внутри стен или доверьте расстановку игре.'))+
@@ -168,20 +168,18 @@
     const hint=(h,p,action='',ok=false)=>'<div class="plate instruction"><div><b class="'+(ok?'good':'')+'">'+h+'</b><p>'+p+'</p></div>'+action+'</div>';
     let tools='',instruction='';
     const shortcut=(name,key)=>'aria-label="'+name+'" title="'+name+' ('+key+')" ';
-    const dropping=build&&g.dropTo!=null;
-    const undo=btn('undo','<small>Z</small>','undo','tile',shortcut(t('Undo','Отменить ход'),'Z')+(g.history.length||dropping?'':'disabled'));
+    const undo=btn('undo','<small>Z</small>','undo','tile',shortcut(t('Undo','Отменить ход'),'Z')+(g.history.length?'':'disabled'));
     if(build){
       tools=val('wall',g.stock,'stock',t('Wall blocks left','Осталось блоков стены'))+split+
         piece(g.piece,g.rot,t('Now','Сейчас'),true)+piece(g.next,0,t('Next','Далее'),false)+split+
-        btn('rotate','<small>R</small>','rotate','tile',shortcut(t('Rotate','Повернуть'),'R')+(dropping?'disabled':''))+
-        btn('skip','<small>X</small>','skip','tile',shortcut(t('Skip piece','Пропустить фигуру'),'X')+(dropping?'disabled':''))+undo;
+        btn('rotate','<small>R</small>','rotate','tile',shortcut(t('Rotate','Повернуть'),'R'))+
+        btn('skip','<small>X</small>','skip','tile',shortcut(t('Skip piece','Пропустить фигуру'),'X'))+undo;
       const hot=g.burning.some(Boolean);
       instruction=hint(g.secure?tr('Маяк защищён'):t('Seal the wall around the lighthouse','Замкните стену вокруг маяка'),
         hot?'<span class="fire-alert">'+t('Fire blocks these tiles for this repair round. Build around them.','На горящих клетках в этот раунд строить нельзя. Обведите огонь стеной.')+'</span>':
           g.secure?t('Enclose watchtowers to earn extra cannons.','Окружите башни, чтобы получить больше пушек.'):
-          !g.started && !g.opening?t('Missed the gap? Press X for a new piece or rotate with R.','Пропустили пролом? X даёт новую фигуру, R поворачивает текущую.'):
-          !g.started?t('Click the vertical gap of four golden tiles. Pieces can overlap walls.','Щёлкните по пролому из четырёх клеток по вертикали. Фигуры можно накладывать на стену.'):
-          t('Move with the mouse or ← →. R rotates. Click below to drop, or press Space to lock here.','Мышь или ← → для движения. R — поворот. Щелчок ниже — сброс. Пробел — поставить здесь.'),
+          !g.started?t('Press Space to place the first piece, or click the top tile of the gap.','Нажмите пробел, чтобы поставить первую фигуру, или щёлкните по верхней клетке пролома.'):
+          t('Move with the mouse or arrow keys. R rotates. Click or press Space to place.','Двигайте мышью или стрелками. R — поворот. Щелчок или пробел — поставить.'),
         btn('arm',t('Place Cannons','К орудиям'),'','metal gold',g.secure?'':'disabled'),g.secure);
     }else if(arm){
       tools=val('cannon',t('Cannons','Пушки')+'　'+g.guns.length+' / '+g.capacity)+split+undo;

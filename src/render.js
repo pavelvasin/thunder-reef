@@ -160,44 +160,17 @@
     }
     c.restore();
   }
-  function falling(g,mouse){
-    const col=g.column;
-    const pos=mouse && cellAt(mouse.x,mouse.y);
-    const hover=pos && valid(...pos);
-    const target=g.dropTo??(hover?g.aimRow(col,pos[1]):g.landing());
-    const current=g.preview(col,g.row);
-    const ghost=target===null?null:g.preview(col,target);
-    const y0=TOP+S*g.row;
-    const hue=['#25dbe7','#ffd45c','#bf90ff','#73a6ff','#ff9a46','#7fcf55','#ff7573'][g.piece];
-    c.save();
-    if(ghost){
-      const ok=!ghost.error;
-      if(ok && target>g.row){
-        const top=y0+g.shape.height*S/2,bottom=TOP+(target+g.shape.height/2)*S;
-        const ray=c.createLinearGradient(0,top,0,bottom);
-        ray.addColorStop(0,'#b9fff525');ray.addColorStop(1,'#c9ffdc60');
-        c.fillStyle=ray;c.fillRect(LEFT+col*S,top,g.shape.width*S,bottom-top);
-        c.setLineDash([4,6]);
-        for(const x of [LEFT+S*col,LEFT+S*(col+g.shape.width)])line(x,top,x,bottom,'#f8ffd7c0',1.6);
-        c.setLineDash([]);
-      }
-      for(const [x,y] of ghost.cells){
-        if(!valid(x,y))continue;
-        box(LEFT+x*S+1.5,TOP+y*S+1.5,S-3,S-3,4,ok?'#1acabbaa':'#c32e318c',ok?'#f3ffce':'#ffccab',2.6);
-        if(ok)box(LEFT+x*S+6,TOP+y*S+6,S-12,S-12,3,'#b6fff35b','#e1ffbd',1.2);
-      }
+  function piecePreview(g) {
+    const {cells,error}=g.preview(g.column,g.row);
+    // Let the masonry, gaps and flames show through the four-cell footprint.
+    const color=error?'#ff5049':'#21e8c3';
+    for(const [a,b] of cells){
+      const x=LEFT+a*S,y=TOP+b*S;
+      const covered=g.walls[id(a,b)];
+      box(x+1,y+1,S-2,S-2,5,color+(covered?'48':'7d'),'#042738c9',3);
+      box(x+1,y+1,S-2,S-2,5,null,error?'#ffb1a0':'#e6fff0',1.9);
+      if(!error && !covered)box(x+6,y+6,S-12,S-12,3,'#d3ffff44','#c3ffe5',1.2);
     }
-    // The moving piece and destination have distinct silhouettes even on snow.
-    for(const [a,b] of current.cells){
-      const x=LEFT+a*S,y=TOP+b*S+(g.dropTo!==null?(g.fall-g.row)*S:0);
-      box(x-1,y+1,S+2,S+3,6,'#051d31a6');
-      box(x+1,y-2,S-2,S-2,5,hue,'#082839',2);
-      const light=c.createLinearGradient(0,y,0,y+S);
-      light.addColorStop(0,'#ffffff70');light.addColorStop(.5,'#ffffff08');light.addColorStop(1,'#01153083');
-      box(x+4,y+1,S-8,S-9,3,light,'#f0ffead4',1.5);
-      line(x+7,y+4,x+S-7,y+4,'#ffffffb3',2);
-    }
-    c.restore();
   }
   function grid(g,mouse) {
     const build=g.phase==='build', arm=g.phase==='arm',dark=g.map===1;
@@ -252,7 +225,7 @@
       }
     });
     g.burning.forEach((v,i)=>{if(v)blaze(...point(i),i);});
-    if(build){falling(g,mouse);return;}
+    if(build){piecePreview(g);return;}
     if(!arm || !mouse)return;
     const [a,b]=cellAt(mouse.x,mouse.y);
     if(!valid(a,b))return;

@@ -6,10 +6,10 @@ const { Siege, maps, ships, pieces, W, H, id, point, cellAt, land, territory } =
 // Find placements using the same queue, steering and rotations as the player.
 // Prefer moves that close more of the requested gaps for less stone.
 function place(s,x,y) {
-  const n=s.serial;
+  const next=s.next,moves=s.history.length;
   assert.equal(s.build(x,y),'');
-  for(let frame=0;frame<30 && s.serial===n;frame++)s.tick(1/60);
-  assert.equal(s.serial,n+1);
+  assert.equal(s.piece,next);
+  assert.equal(s.history.length,moves+1);
 }
 function cover(s,targets) {
   const needed=new Set(targets);
@@ -148,62 +148,92 @@ test('each bag contains all seven tetrominoes with four connected blocks',()=>{
   }
 });
 
-test('free fall cannot rewind, soft drop accelerates, timeout loses an open fort',()=>{
-  const s=new Siege(0,1);
-  s.arm();
-  assert.equal(s.phase,'build');
-  s.tick(2);
-  assert.ok(s.row>=1);
-  assert.match(s.build(5,0),/прошла/);
-  const row=s.row;
-  s.tick(.3,true);
-  assert.ok(s.row>=row+3);
-  s.steer(1);
-  const limit=s.landing();
-  s.tick(10);
-  assert.equal(s.history.length,1);
-  assert.ok(s.walls[id(1,limit)]);
-  s.tick(s.limit);
-  assert.equal(s.phase,'lost');
+test('idle time moves no pieces, even at the edge or at timeout',()=>{
+  for(const map of [0,7]){
+    const s=new Siege(map,1);
+    s.steer(8,H-4);
+    const before=JSON.parse(s.snapshot());
+    s.tick(20);
+    assert.deepEqual(JSON.parse(s.snapshot()),{...before,timer:before.timer-20});
+    s.tick(s.limit);
+    assert.equal(s.phase,'lost');
+    assert.equal(s.history.length,0);
+    assert.equal(s.piece,before.piece);
+    assert.equal(s.next,before.queue[0]);
+    assert.deepEqual(s.walls,before.walls);
+  }
 });
 
-test('a click accelerates descent, an in-flight save resumes, undo restores the queue',()=>{
+test('move freely up and down, rotate at the edges and place without a timer tick',()=>{
   const s=new Siege(0,17);
   const next=s.next, stock=s.stock;
-  assert.equal(s.build(14,9),'');
-  s.tick(.05);
-  assert.ok(s.fall>0 && s.fall<7);
-  assert.ok(!s.secure);
+  s.steer(23,18);
+  assert.deepEqual([s.column,s.row],[23,15]);
+  s.rotate();
+  assert.deepEqual([s.column,s.row],[20,15]);
+  s.steer(20,18);
+  s.rotate();
+  assert.deepEqual([s.column,s.row],[20,15]);
+  s.steer(7,1);
+  assert.deepEqual([s.column,s.row],[7,1]);
+  s.steer(14,7);
+  assert.equal(s.lock(),'');
+  assert.ok(s.secure);
+  assert.equal(s.stock,stock-4);
+  assert.equal(s.piece,next);
+  s.steer(6,15);
   const a=Siege.restore(s.snapshot());
-  a.steer(0);a.rotate();a.skip();
-  a.tick(.15);
-  assert.ok(a.secure);
-  assert.equal(a.stock,stock-4);
-  assert.equal(a.piece,next);
+  assert.deepEqual([a.column,a.row],[6,15]);
   a.undo();
+  assert.deepEqual([a.column,a.row,a.rot],[14,7,2]);
   assert.equal(a.secure,false);
   assert.equal(a.stock,stock);
   assert.equal(a.next,next);
   assert.equal(a.piece,0);
   a.rotate();
-  a.steer(22);
-  assert.equal(a.column,W-4);
   place(a,12,4);
   assert.equal(a.stock,stock-1);
   a.undo();
-  assert.equal(a.rot,1);
+  assert.equal(a.rot,3);
   assert.equal(a.stock,stock);
 });
 
-test('Space locks at the current row and only new wall sections consume stock',()=>{
+test('Space places exactly the previewed cells, charging only for new wall sections',()=>{
   const s=new Siege(0,9);
-  s.steer(14);
+  s.steer(14,6);
   s.tick(4.7);
   assert.equal(s.row,6);
   const stone=s.stock;
   assert.equal(s.lock(),'');
   assert.equal(s.stock,stone-3);
   assert.equal(s.ruins.filter(Boolean).length,1);
+});
+
+test('1.1.0 saves resume with a stationary preview and the same queue',()=>{
+  for(const dropTo of [null,7]){
+    const old=JSON.parse(new Siege(0,4).snapshot());
+    delete old.row;
+    Object.assign(old,{dropTo,fall:3.4,entry:0,serial:1});
+    const game=Siege.restore(JSON.stringify(old));
+    game.tick(12);
+    assert.equal(game.row,dropTo??3);
+    assert.equal(game.history.length,0);
+    assert.deepEqual(game.queue,old.queue);
+    assert.equal(game.secure,false);
+    assert.ok(!('fall' in game || 'dropTo' in game));
+    game.steer(14,7);
+    game.lock();
+    assert.ok(game.secure);
+    assert.equal(game.piece,old.queue[0]);
+  }
+});
+
+test('invalid placement does not spend stone or advance the queue',()=>{
+  const s=new Siege(0,111);
+  s.steer(...s.config.home);
+  const before=s.snapshot();
+  assert.ok(s.lock());
+  assert.equal(s.snapshot(),before);
 });
 
 test('both watchtowers on each map grant capacity, including after undo',()=>{
@@ -305,7 +335,8 @@ test('incomplete and incompatible saves fail at load time', () => {
     s => { delete s.guns; },
     s => { s.queue=[]; },
     s => { s.column=W; },
-    s => { s.fall=H; },
+    s => { s.row=H; },
+    s => { s.row=0.5; },
     s => { s.burning[0]=1; },
     s => { s.fleet[0].kind = 99; },
     s => { s.forts[0] = 0; },

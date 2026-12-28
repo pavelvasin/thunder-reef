@@ -2,7 +2,7 @@
 
 **English** · [Русский](README.ru.md)
 
-Defend a lighthouse across eight coasts in this single-player siege game. Fit falling tetrominoes into broken walls, enclose watchtowers to earn more cannons and lead your shots against moving ships.
+Defend a lighthouse across eight coasts in this single-player siege game. Fit tetrominoes into broken walls, enclose watchtowers to earn more cannons and lead your shots against moving ships.
 
 **[Play in your browser](https://pavelvasin.github.io/thunder-reef/)** · [Download for Mac with Apple silicon](https://github.com/pavelvasin/thunder-reef/releases/latest/download/ThunderReef-macOS-arm64.zip) · [Download the browser game and source](https://github.com/pavelvasin/thunder-reef/archive/refs/heads/main.zip) · [Listen to the soundtrack and effects](docs/reef-preview.m4a)
 
@@ -18,7 +18,7 @@ Defend a lighthouse across eight coasts in this single-player siege game. Fit fa
 
 **Language and saves** — English is the default. Switch between EN and RU in the main menu or settings. The game stores your language, settings, high scores and one run locally when `localStorage` is available. The app and browser keep separate saves. Starting a new coast replaces your current run.
 
-**Version 1.1.0** expands the board to 24 × 19 cells. Runs from version 1.0 cannot be resumed on the larger board. Your language choice carries over.
+**Version 1.1.1** lets you move pieces freely across the 24 × 19 board. You can resume runs from 1.1.0. Runs from 1.0 are incompatible with the larger board.
 
 ## Campaigns
 
@@ -33,7 +33,7 @@ Start a campaign on its first coast and continue after each victory to add up yo
 
 ## Your first wave
 
-1. Start the **Demo Campaign** in **Amber Bay**. Click the golden gap to drop the first vertical piece into the wall. All seven tetrominoes have four squares. You can overlap existing walls and pay only for new blocks.
+1. Start the **Demo Campaign** in **Amber Bay**. Press Space to place the first vertical piece or click the top tile of the gap. **Now** shows your current piece and **Next** shows the one to follow. All seven shapes can overlap existing walls. Only new blocks cost stone.
 2. Close the wall around the lighthouse. The protected ground turns turquoise. If you have time, loop the wall around a watchtower to earn an extra cannon.
 3. Click protected tiles to place cannons. Choose **To Battle** to deploy any remaining guns automatically.
 4. Watch a ship move and check **Flight time**. Click once where you expect the ship to be when the ball lands. A distant shot arcs higher and takes longer. Each gun reloads separately. If ships bunch up, strike them with lightning.
@@ -47,10 +47,9 @@ In the **Storm Campaign**, orange ships fire incendiary rounds. Each impact can 
 
 | Control | Action |
 | --- | --- |
-| Mouse or ← → | Steer the falling piece |
-| R, ↑ or right click | Rotate the piece |
-| Hold ↓ | Speed up the fall |
-| Left click below the piece / Space | Drop to that row / place at the current height |
+| Mouse or ← ↑ ↓ → | Move the piece anywhere on the board |
+| R or right click | Rotate the piece |
+| Left click or Space | Place the piece immediately |
 | X | Skip the current piece |
 | Z | Undo the last wall or cannon placement in this phase |
 | Enter | Advance to cannon placement or start the battle |
