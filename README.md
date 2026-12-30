@@ -20,6 +20,12 @@ Defend a lighthouse across eight coasts in this single-player siege game. Fit te
 
 **Version 1.1.1** lets you move pieces freely across the 24 × 19 board. You can resume runs from 1.1.0. Runs from 1.0 are incompatible with the larger board.
 
+## Optional game statistics
+
+Only the GitHub Pages version shares anonymous game statistics, and only if you choose **Allow**. To stop sharing and remove the browser ID, turn off **Settings → Share game stats**. Do Not Track (DNT) and Global Privacy Control (GPC) disable collection. The Mac app and offline copies send no game statistics.
+
+The game reports page opens, the coast and wave, active play time, whether you resumed a save, and the result. It uses random IDs for each page load and run, plus a browser ID that rotates after 90 days. A return means the same browser played on two different UTC dates. Reports contain no names, email addresses or saved games.
+
 ## Campaigns
 
 | Campaign | Coasts in order | Waves per coast |

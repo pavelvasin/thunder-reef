@@ -66,3 +66,13 @@ html[lang="ru"] .coasts.wide .card h3{font-size:20px;padding:0 4px}
 #reload.ready,.flight b{color:var(--teal)}
 .flight{min-width:102px}
 .flight b{font-size:23px}
+
+/* The optional invitation is beside the menu, outside all gameplay controls. */
+.analytics-prompt{position:absolute;right:38px;bottom:35px;width:500px;display:grid;gap:16px;padding:23px 28px;text-align:left}
+.analytics-prompt h3{font-size:24px;margin-bottom:8px}
+.analytics-prompt p,.analytics-setting small{font-size:18px;line-height:1.38;color:#d3e7ef}
+.analytics-prompt .row{justify-content:space-between;gap:16px}
+.analytics-prompt .metal{width:100%;min-height:48px;font-size:20px}
+.analytics-setting{width:548px;text-align:left}
+.analytics-setting small{display:block;margin-top:6px}
+.analytics-setting input{flex:none}

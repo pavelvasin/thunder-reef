@@ -4,6 +4,7 @@
   const hud=document.querySelector('#hud'), layer=document.querySelector('#layer');
   const toast=document.querySelector('#toast');
   const {Siege,maps,cellAt}=Reef, view=ReefView, ui=ReefUI, sound=ReefAudio;
+  const analytics=window.ReefAnalytics;
   // Keep preferences and records, but leave the old 18 × 14 save untouched.
   const key=k=>(k==='save'?'thunderreef-2-':'thunderreef-1-')+k;
   function read(k) {try{return localStorage.getItem(key(k));}catch{return null;}}
@@ -68,6 +69,7 @@
     lastSave=performance.now();
   }
   function layout(){
+    settings.analytics=analytics?.choice;
     const showHUD=game && ['build','arm','battle'].includes(game.phase);
     hud.innerHTML=showHUD?ui.hud(game,settings,full):'';
     if(showHUD)ui.update(game,aim);
@@ -81,6 +83,7 @@
   function screen(next,remember=false){
     if(remember)history.push(mode);
     mode=next;
+    analytics?.sync(game,mode);
     aim=null;
     toast.classList.remove('visible');
     sound.scene(game && !mode?(game.phase==='battle'?'battle':'build'):'menu');
@@ -93,7 +96,8 @@
     screen(['build','arm','battle'].includes(previous)?'':previous);
     save();
   }
-  function start(g){
+  function start(g,resumed=false){
+    analytics?.start(g,resumed);
     game=g;
     view.reset();
     previous='';
@@ -140,6 +144,10 @@
     else {layout();save();}
   }
   function act(a){
+    if(a==='analytics-yes' || a==='analytics-no'){
+      analytics?.consent(a==='analytics-yes');
+      layout();return;
+    }
     if(a==='language'){
       settings.lang=settings.lang==='ru'?'en':'ru';
       write('lang',settings.lang);
@@ -152,7 +160,7 @@
     if(['help','maps','pause','settings'].includes(a)){
       if(game)save();screen(a,true);return;
     }
-    if(a==='resume' && saved){start(saved);return;}
+    if(a==='resume' && saved){start(saved,true);return;}
     if(/^campaign[01]$/.test(a)){screen('coasts'+a.slice(-1),true);return;}
     if(/^map[0-7]$/.test(a)){start(new Siege(+a[3]));return;}
     if(a==='next' && game?.phase==='won' && saved){start(saved);return;}
@@ -190,6 +198,10 @@
   });
   document.addEventListener('input',e=>{
     if(e.target.id==='volume'){volume(+e.target.value/100);sound.unlock();}
+    if(e.target.id==='analytics'){
+      analytics?.consent(e.target.checked);
+      e.target.checked=analytics?.choice==='yes';
+    }
     if(e.target.id==='motion'){
       settings.calm=e.target.checked;
       write('calm',String(settings.calm));stage.classList.toggle('reduced',settings.calm);
@@ -246,7 +258,15 @@
   const suspend=()=>{if(game&&!mode){save();screen('pause',true);}};
   window.addEventListener('blur',suspend);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();lastTime=0;});
-  window.addEventListener('pagehide',save);
+  window.addEventListener('pagehide',e=>{
+    save();
+    if(e.persisted)analytics?.sync(game,'pause');
+    else analytics?.end('left');
+  });
+  window.addEventListener('pageshow',()=>analytics?.sync(game,mode));
+  window.addEventListener('storage',e=>{
+    if(analytics?.storage(e.key) && (mode==='home'||mode==='settings'))layout();
+  });
   window.addEventListener('resize',fit);
   window.addEventListener('reef-fullscreen',onFull);
   document.addEventListener('fullscreenchange',onFull);

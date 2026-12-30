@@ -52,12 +52,32 @@
   const crest='<div class="crest"><b></b><svg viewBox="-50 -50 100 100" aria-hidden="true"><g fill="none" stroke="currentColor"><circle r="31" stroke-width="2.5"/><circle r="26"/><circle r="34" stroke-width="3" stroke-dasharray="1 5.7"/></g>'+
     Array.from({length:8},(_,i)=>'<g transform="rotate('+i*45+') scale('+(i%2?.66:1)+')"><path d="M0-49L-8 0H8Z" fill="#ffd481" stroke="#fff2c5"/><path d="M0-49V0H8Z" fill="#ad682c"/></g>').join('')+'<circle r="7" fill="#0e384a" stroke="#ffdd86" stroke-width="3"/></svg><b></b></div>';
   const decor='<svg class="swash" viewBox="0 0 640 74"><g id="wing" transform="scale(.52 1)" fill="currentColor"><path d="M3 35l116-4 10 4-10 4z M29 44l77-1 7 3-26 1z M10 29l84-3 18 1-15 2z M106 22q23-1 39 12-20-8-39-12M106 49q23 1 39-12-20 8-39 12M133 35l10-5 10 5-10 5z"/></g><use href="#wing" transform="translate(640 0) scale(-1 1)"/></svg>';
+  function analyticsNote(t){
+    return t('Share visits, play time and results with a random browser ID that lasts up to 90 days.',
+      'Передавать данные о посещениях, времени игры и результатах со случайным ID браузера на срок до 90 дней.');
+  }
+  function analyticsPrompt(choice,t){
+    if(choice!=='ask')return '';
+    return '<aside class="analytics-prompt plate" aria-labelledby="analytics-title">'+
+      '<div><h3 id="analytics-title">'+t('Share game stats?','Поделиться статистикой?')+'</h3>'+
+      '<p>'+analyticsNote(t)+' '+t('Change this in Settings.','Выбор можно изменить в настройках.')+'</p></div>'+
+      '<div class="row">'+btn('analytics-no',t('Decline','Нет'),'','metal')+
+      btn('analytics-yes',t('Allow','Разрешить'),'','metal')+'</div></aside>';
+  }
+  function analyticsSetting(choice,t){
+    if(!choice)return '';
+    const note=choice==='blocked'?t('Disabled by your browser’s privacy preferences.',
+      'Отключено настройками конфиденциальности браузера.'):analyticsNote(t);
+    return '<label class="setting analytics-setting"><span>'+t('Share game stats','Делиться статистикой')+
+      '<small>'+note+'</small></span><input type="checkbox" id="analytics" '+
+      (choice==='yes'?'checked':choice==='blocked'?'disabled':'')+'></label>';
+  }
   function menu(saved,settings,full,t,toggle) {
     const controls=toggle()+soundPad(settings,t)+pad('settings',t('Settings','Настройки'))+fullPad(full,t);
     return '<div class="tools">'+controls+'</div><div class="main-menu"><div class="brand" lang="'+t('en','ru')+'">'+crest+
       '<h1><span>'+t('THUNDER','ГРОМОВОЙ')+'</span> <span>'+t('REEF','РИФ')+'</span></h1>'+decor+'</div><nav class="stack">'+
       (saved?gold('resume',t('Continue','Продолжить'),'play')+btn('maps',t('New Game','Новая игра'),'swords'):gold('maps',t('Start Game','Начать игру'),'swords'))+
-      btn('help',t('How to Play','Как играть'),'book')+'</nav></div>';
+      btn('help',t('How to Play','Как играть'),'book')+'</nav></div>'+analyticsPrompt(settings.analytics,t);
   }
   const campaignName=(id,t)=>id?t('Storm Campaign','Штормовая кампания'):t('Demo Campaign','Демо-кампания');
   const range=id=>id?[3,maps.length]:[0,3];
@@ -120,6 +140,7 @@
         '<div class="setting">'+t('Language','Язык')+toggle(true)+'</div>'+
         '<label class="setting">'+t('Volume','Громкость')+'<input id="volume" type="range" min="0" max="100" value="'+Math.round(settings.volume*100)+'"></label>'+
         '<label class="setting">'+t('Reduce motion','Меньше движения')+'<input id="motion" type="checkbox" '+(settings.calm?'checked':'')+'></label>'+
+        analyticsSetting(settings.analytics,t)+
         '<div class="center">'+gold('back',t('Done','Готово'))+'</div>');
       case 'pause':return panel(title(tr(g.config.name)+'  ·  '+t('Wave ','Волна ')+g.wave,t('Paused','Пауза'))+
         '<div class="stack">'+gold('back',t('Resume','Продолжить'),'play')+btn('help',help,'book')+btn('settings',options,'settings')+btn('home',t('Main Menu','В главное меню'),'anchor')+'</div>');
