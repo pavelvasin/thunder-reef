@@ -303,7 +303,7 @@
 
   function sync() {
     if (!ctx || ctx.state === 'closed') return;
-    if (document.hidden) {
+    if (document.hidden || !volume) {
       clearInterval(timer);
       timer = null;
       ctx.suspend().catch(() => {});
@@ -315,6 +315,7 @@
   }
 
   function unlock() {
+    if (!volume) return;
     if (!ctx) {
       const Audio = window.AudioContext || window.webkitAudioContext;
       if (!Audio) return;
@@ -334,6 +335,7 @@
   function setVolume(n) {
     if (Number.isFinite(+n)) volume = clamp(+n, 0, 1);
     applyLevels();
+    if (!volume) sync();
   }
 
   function scene(name) {

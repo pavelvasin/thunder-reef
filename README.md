@@ -18,7 +18,7 @@ Defend a lighthouse across eight coasts in this single-player siege game. Fit te
 
 **Language and saves** — English is the default. Switch between EN and RU in the main menu or settings. The game stores your language, settings, high scores and one run locally when `localStorage` is available. The app and browser keep separate saves. Starting a new coast replaces your current run.
 
-**Version 1.1.1** lets you move pieces freely across the 24 × 19 board. You can resume runs from 1.1.0. Runs from 1.0 are incompatible with the larger board.
+**Version 1.2.0** loads the full coastline when you choose a map, caches the walls and grid between frames, and stops continuous drawing on pause. You can resume runs from 1.1.x. Runs from 1.0 used a smaller board and are incompatible.
 
 ## Optional game statistics
 
@@ -72,7 +72,17 @@ To build the [Swift and WebKit app](mac/) for your Mac, install Apple’s Comman
 ./mac/build.sh "$PWD/Thunder Reef.app"
 ```
 
-To test [construction](src/game.js), [naval combat](src/combat.js) and the campaigns, use Node.js 22 or later.
+The browser and Mac app use the same build. All you need for offline play is `index.html` and the `web/` folder. You can [download just those files](https://github.com/pavelvasin/thunder-reef/releases/latest/download/ThunderReef-web.zip).
+
+After editing `src/`, `style.css` or `assets/`, rebuild with Node.js 22.12 or newer. The [build script](tools/build.mjs) minifies scripts and styles with esbuild, encodes WebP images and previews with sharp, and generates `index.html` from its [template](src/index.template.html). Commit the updated `web/` and `index.html` alongside the sources for GitHub Pages. Then you can rebuild the Mac app with the command above.
+
+```sh
+npm ci
+npm run build
+npm test
+```
+
+To test the checked-in build, you only need Node.js. No dependency install is required.
 
 ```sh
 node --test tests/*.test.js

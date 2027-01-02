@@ -390,7 +390,11 @@
   }
   const combat=typeof module!=='undefined'?require('./combat.js'):root.ReefCombat;
   Object.assign(Siege.prototype,combat({point,ships,maps,land,cellAt,W,H}));
-  const api={Siege,ships,maps,upgrades,pieces,id,valid,land,point,cellAt,W,H,CELL,LEFT,TOP,territory};
+  function artUrl(name,thumbnail=false){
+    const key=(thumbnail?'thumb/':'')+name;
+    return typeof REEF_MEDIA==='undefined'?'assets/'+name+'.png':REEF_MEDIA[key];
+  }
+  const api={artUrl,Siege,ships,maps,upgrades,pieces,id,valid,land,point,cellAt,W,H,CELL,LEFT,TOP,territory};
   if(typeof module!=='undefined')module.exports=api;
   else root.Reef=api;
 })(globalThis);

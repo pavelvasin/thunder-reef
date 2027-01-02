@@ -19,6 +19,10 @@
   let storageWarning=false;
   let saved=loadSave(), game=null, mode='home', previous='', history=[], scale=1;
   let full=false, aim=null, message=0, lastSave=0, lastTime=0;
+  let pending=null, nextFrame=0;
+  function invalidate(){
+    if(pending===null && !document.hidden)pending=requestAnimationFrame(loop);
+  }
   const settings={
     lang:read('lang')==='ru'?'ru':'en',
     volume:read('volume')===null ? .5 : Math.min(1,Math.max(0,Number(read('volume'))||0)),
@@ -48,6 +52,7 @@
     scale=Math.min(window.innerWidth/1600,window.innerHeight/900);
     stage.style.transform='scale('+scale+') translate(-50%,-50%)';
     view.resize(scale);
+    invalidate();
   }
   function save(){
     if(!game)return;
@@ -68,6 +73,11 @@
     }
     lastSave=performance.now();
   }
+  const cards=()=>['maps','coasts0','coasts1'].includes(mode);
+  view.onImageLoad=()=>{
+    if(cards())ui.illustrations();
+    invalidate();
+  };
   function layout(){
     settings.analytics=analytics?.choice;
     const showHUD=game && ['build','arm','battle'].includes(game.phase);
@@ -75,13 +85,16 @@
     if(showHUD)ui.update(game,aim);
     hud.inert=!!mode;
     layer.innerHTML=ui.screen(mode,game,saved,settings,records,full,cleared);
-    if(['maps','coasts0','coasts1'].includes(mode))ui.illustrations();
+    if(game || cards())view.prepare(game);
+    if(cards())ui.illustrations();
     stage.classList.toggle('home',!game);
-    stage.style.backgroundImage='url("assets/'+(game?game.config.art:'title')+'.png")';
+    stage.style.backgroundImage='url("'+Reef.artUrl(game?game.config.art:'title')+'")';
+    invalidate();
     scene.style.cursor='default';
   }
   function screen(next,remember=false){
     if(remember)history.push(mode);
+    if(mode!==next)lastTime=nextFrame=0;
     mode=next;
     analytics?.sync(game,mode);
     aim=null;
@@ -155,7 +168,7 @@
     }
     if(a==='back'){back();return;}
     if(a==='home'){home();return;}
-    if(a==='sound'){volume(settings.volume?0:oldVolume);layout();return;}
+    if(a==='sound'){volume(settings.volume?0:oldVolume);sound.unlock();layout();return;}
     if(a==='full'){toggleFull();return;}
     if(['help','maps','pause','settings'].includes(a)){
       if(game)save();screen(a,true);return;
@@ -204,6 +217,7 @@
     }
     if(e.target.id==='motion'){
       settings.calm=e.target.checked;
+      invalidate();
       write('calm',String(settings.calm));stage.classList.toggle('reduced',settings.calm);
     }
   });
@@ -257,7 +271,11 @@
   });
   const suspend=()=>{if(game&&!mode){save();screen('pause',true);}};
   window.addEventListener('blur',suspend);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();lastTime=0;});
+  document.addEventListener('visibilitychange',()=>{
+    lastTime=nextFrame=0;
+    if(document.hidden)suspend();
+    else invalidate();
+  });
   window.addEventListener('pagehide',e=>{
     save();
     if(e.persisted)analytics?.sync(game,'pause');
@@ -272,7 +290,15 @@
   document.addEventListener('fullscreenchange',onFull);
   document.addEventListener('webkitfullscreenchange',onFull);
   function loop(now){
-    if(now-lastTime<(mode?30:14)){requestAnimationFrame(loop);return;}
+    pending=null;
+    if(document.hidden)return;
+    // Retain fractional deadlines on 75/90/144 Hz displays. Never catch up
+    // with a burst of frames after a stall, pause or hidden tab.
+    const animate=!mode || (!game && !settings.calm);
+    if(animate && now+.5<nextFrame){invalidate();return;}
+    const step=1000/(mode?30:60);
+    if(!animate)nextFrame=0;
+    else nextFrame=(nextFrame && now-nextFrame<step?nextFrame:now)+step;
     const dt=lastTime?Math.min(.12,(now-lastTime)/1000):0;
     lastTime=now;
     if(game && !mode){
@@ -285,7 +311,7 @@
       }
     }
     view.render(game,mode?null:aim,mode && game?0:dt,settings.calm);
-    requestAnimationFrame(loop);
+    if(!mode || (!game && !settings.calm))invalidate();
   }
-  language();fit();screen('home');requestAnimationFrame(loop);
+  language();fit();screen('home');
 })();

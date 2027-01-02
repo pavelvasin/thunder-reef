@@ -13,7 +13,7 @@ button:enabled:active{transform:translateY(2px);filter:brightness(.96)}
 button:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:4px}
 button:disabled{cursor:default;filter:saturate(.38) brightness(.69)}
 svg{display:block;width:1.3em;height:1.3em;flex-shrink:0;pointer-events:none}
-#stage{position:fixed;width:1600px;height:900px;left:50%;top:50%;transform-origin:0 0;isolation:isolate;background:#081a2e url("assets/title.png") center/cover no-repeat;overflow:hidden;touch-action:none}
+#stage{position:fixed;width:1600px;height:900px;left:50%;top:50%;transform-origin:0 0;isolation:isolate;background:#081a2e center/cover no-repeat;overflow:hidden;touch-action:none}
 #stage:before{content:"";position:absolute;inset:0;box-shadow:inset 0 0 98px #00112278;pointer-events:none}
 #stage.home:before{background:linear-gradient(90deg,#00122070,transparent 62%);box-shadow:inset 0 0 140px #000e205e}
 #scene,#hud,#layer{position:absolute;inset:0;width:100%;height:100%}

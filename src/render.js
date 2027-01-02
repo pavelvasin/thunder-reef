@@ -2,13 +2,20 @@
   'use strict';
   const {W,H,LEFT,TOP,CELL:S,id,point,cellAt,valid,ships}=Reef;
   const atlas=new Image(), fireship=new Image();
-  fireship.src='assets/fireship.png';
-  atlas.src='assets/units.png';
+  function prepare(game){
+    if(!atlas.src)atlas.src=Reef.artUrl('units');
+    if(game?.map>=3 && !fireship.src)fireship.src=Reef.artUrl('fireship');
+  }
+  atlas.onload=fireship.onload=()=>window.ReefView.onImageLoad?.();
   const frames=[
     [21,67,441,379],[489,38,494,399],[996,18,531,433],
     [58,464,405,547],[652,518,269,475],[1059,595,430,385]
   ];
-  const canvas=document.querySelector('#scene'), c=canvas.getContext('2d');
+  const canvas=document.querySelector('#scene');
+  let c=canvas.getContext('2d');
+  const terrain=document.createElement('canvas');
+  let cachedZone=null,cachedPhase,originX,originY;
+  const gaps=[];
   const rnd=(a,b)=>a+Math.random()*(b-a);
   const sin=Math.sin, cos=Math.cos, tau=Math.PI*2;
   const glints=Array.from({length:118},()=>[rnd(920,1590),rnd(50,875),rnd(0,8),rnd(0,6)]);
@@ -16,8 +23,11 @@
   let time=0,fx=[],shake=0,flash=0,calm=false;
   function resize(k) {
     const scale=Math.max(.6,Math.min(2.4,devicePixelRatio*k));
-    canvas.width=Math.round(1600*scale);
-    canvas.height=Math.round(900*scale);
+    const width=Math.round(1600*scale),height=Math.round(900*scale);
+    if(canvas.width===width && canvas.height===height && c.imageSmoothingQuality==='high')return;
+    canvas.width=width;
+    canvas.height=height;
+    cachedZone=null;
     c.setTransform(canvas.width/1600,0,0,canvas.height/900,0,0);
     c.imageSmoothingQuality='high';
   }
@@ -172,7 +182,8 @@
       if(!error && !covered)box(x+6,y+6,S-12,S-12,3,'#d3ffff44','#c3ffe5',1.2);
     }
   }
-  function grid(g,mouse) {
+  function drawTerrain(g) {
+    gaps.length=0;
     const build=g.phase==='build', arm=g.phase==='arm',dark=g.map===1;
     for(let i=0;i<W*H;i++) {
       const [x,y]=point(i);
@@ -186,18 +197,46 @@
       if(g.ruins[i]){
         ellipse(x,y+4,16,11,'#28161188');
         for(let j=0;j<6;j++)box(x+sin(i+j*5)*10-4,y+cos(j*9+i)*10-5,9,8,2,'#ab8660','#4d4034');
-        if(build){
-          const a=.84+.16*sin(time*4);
-          c.globalAlpha=a;
-          box(x-S/2+1,y-S/2+1,S-2,S-2,3,'#ff940aa0','#fff179',3);
-          line(x-9,y,x+9,y,'#fff7c4',4);line(x,y-9,x,y+9,'#fff7c4',4);c.globalAlpha=1;
-        }else if(g.phase==='battle'){
+        if(build)gaps.push([x,y]);
+        else if(g.phase==='battle'){
           halo(x,y,22,'#ff7b0080');
         }
       }
       if(g.walls[i])box(x-12,y-10,32,31,5,'#1e120f64');
     }
     g.walls.forEach((w,i)=>{if(w)wallTile(...point(i),i,g);});
+  }
+  function grid(g,mouse) {
+    const build=g.phase==='build', arm=g.phase==='arm';
+    const sx=canvas.width/1600,sy=canvas.height/900;
+    // Siege.scan replaces zone on every wall edit, undo, hit and restore.
+    // Cache just the board plus a one-tile margin, aligned to device pixels.
+    if(cachedZone!==g.zone || cachedPhase!==g.phase){
+      originX=Math.floor((LEFT-S)*sx);
+      originY=Math.floor((TOP-S)*sy);
+      const width=Math.ceil((W+2)*S*sx)+1,height=Math.ceil((H+2)*S*sy)+1;
+      if(terrain.width!==width)terrain.width=width;
+      if(terrain.height!==height)terrain.height=height;
+      const scene=c;
+      try{
+        c=terrain.getContext('2d');
+        c.resetTransform();
+        c.clearRect(0,0,width,height);
+        c.setTransform(sx,0,0,sy,-originX,-originY);
+        drawTerrain(g);
+        cachedZone=g.zone;
+        cachedPhase=g.phase;
+      }finally{c=scene;}
+    }
+    c.drawImage(terrain,originX/sx,originY/sy,terrain.width/sx,terrain.height/sy);
+    if(gaps.length){
+      c.globalAlpha=.84+.16*sin(time*4);
+      for(const [x,y] of gaps){
+        box(x-S/2+1,y-S/2+1,S-2,S-2,3,'#ff940aa0','#fff179',3);
+        line(x-9,y,x+9,y,'#fff7c4',4);line(x,y-9,x,y+9,'#fff7c4',4);
+      }
+      c.globalAlpha=1;
+    }
     g.forts.forEach((i,k)=>{
       const [x,y]=point(i),lit=g.zone[i]===1;
       const size=k?44:82;
@@ -371,5 +410,9 @@
     flash=Math.max(0,flash-dt);
     if(g.phase==='battle' && mouse && g.canAim(mouse.x,mouse.y))crosshair(mouse.x,mouse.y,!g.shootDelay && g.guns.some(gun=>!gun.cool));
   }
-  window.ReefView={resize,render,effect,sprite,reset(){fx=[];shake=flash=0;}};
+  window.ReefView={prepare,resize,render,effect,sprite,reset(){
+    fx=[];shake=flash=0;
+    cachedZone=null;
+    terrain.width=terrain.height=0;
+  }};
 })();

@@ -13,7 +13,7 @@ if [[ -e "$app" || -L "$app" ]]; then
 fi
 
 cd "$(dirname "$0")/.."
-for input in index.html style.css assets src; do
+for input in index.html web/reef.min.js web/reef.min.css web/thumb; do
     if [[ ! -e "$input" ]]; then
         echo "Missing game resource: $input" >&2
         exit 1
@@ -31,7 +31,7 @@ xcrun swiftc -O -parse-as-library -target "$(uname -m)-apple-macosx13.0" \
     -o "$bundle/Contents/MacOS/ThunderReef"
 export COPYFILE_DISABLE=1
 cp mac/Info.plist "$bundle/Contents/"
-rsync -r --exclude='.*' --exclude='AppIcon.icns' index.html style.css src assets "$resources/Game/"
+rsync -r --exclude='.*' index.html web "$resources/Game/"
 if [[ -f assets/AppIcon.icns ]]; then
     cp assets/AppIcon.icns "$resources/"
     plutil -insert CFBundleIconFile -string AppIcon.icns "$bundle/Contents/Info.plist"

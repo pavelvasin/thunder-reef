@@ -81,9 +81,9 @@
   }
   const campaignName=(id,t)=>id?t('Storm Campaign','Штормовая кампания'):t('Demo Campaign','Демо-кампания');
   const range=id=>id?[3,maps.length]:[0,3];
-  const art=(index,label,done=false)=>'<div class="art" style="background-image:url(assets/'+maps[index].art+'.png)">'+
+  const art=(index,label,done=false)=>'<div class="art" style="background-image:url('+Reef.artUrl(maps[index].art,true)+')">'+
     '<canvas data-coast="'+index+'" width="800" height="450"></canvas>'+
-    (index>=3&&index%2?'<img class="fireship" alt="" src="assets/fireship.png">':'')+'<span class="tag">'+label+'</span>'+
+    (index>=3&&index%2?'<img class="fireship" alt="" src="'+Reef.artUrl('fireship',true)+'">':'')+'<span class="tag">'+label+'</span>'+
     (done?'<span class="cleared">'+done+'</span>':'')+'</div>';
   function campaigns(t,cleared){
     return '<div class="cards campaigns">'+[0,1].map(id=>{
@@ -183,7 +183,9 @@
     const html=pts.map(([a,b])=>'<i style="left:'+(38+(a-mid(0))*11)+'px;top:'+(21+(b-mid(1))*11)+'px"></i>').join('');
     return '<div class="preview"><span>'+label+'</span><div class="tile'+(active?' on':'')+'">'+html+'</div></div>';
   }
+  let controls;
   function hud(g,settings,full) {
+    controls=null;
     const {t,tr}=language(settings);
     const build=g.phase==='build',arm=g.phase==='arm';
     const hint=(h,p,action='',ok=false)=>'<div class="plate instruction"><div><b class="'+(ok?'good':'')+'">'+h+'</b><p>'+p+'</p></div>'+action+'</div>';
@@ -227,28 +229,46 @@
       '<div class="bottom"><div class="plate">'+tools+'</div>'+instruction+'</div>';
   }
   function update(g,aim) {
-    const clock=document.querySelector('#clock');
+    if(!controls){
+      const get=selector=>document.querySelector(selector);
+      controls={clock:get('#clock'),watch:get('.watch'),bar:get('.bar div'),score:get('#score')};
+      if(g.phase==='battle')Object.assign(controls,{
+        enemies:get('#enemies'),ammo:document.querySelectorAll('.ammo i'),
+        warning:get('#fire-alert'),reload:get('#reload'),flight:get('#flight')
+      });
+    }
+    const {clock,watch,bar,score}=controls;
     if(!clock)return;
     const secs=Math.ceil(g.timer);
-    if(clock.textContent!==String(secs))clock.textContent=secs;
-    document.querySelector('.watch').classList.toggle('danger',secs<7);
-    document.querySelector('.bar div').style.transform='scaleX('+(g.timer/g.limit)+')';
-    const score=document.querySelector('#score');
+    if(controls.seconds!==secs){
+      controls.seconds=secs;
+      clock.textContent=secs;
+      watch.classList.toggle('danger',secs<7);
+    }
+    const progress=Math.round(1000*g.timer/g.limit);
+    if(controls.progress!==progress){
+      controls.progress=progress;
+      bar.style.transform='scaleX('+(progress/1000)+')';
+    }
     if(score.textContent!==String(g.score))score.textContent=g.score;
     if(g.phase==='battle'){
-      const enemies=document.querySelector('#enemies'),left=g.fleet.filter(s=>s.hp>0).length;
+      const {enemies,ammo,warning,reload,flight}=controls;
+      let left=0,fire=false;
+      for(const ship of g.fleet)if(ship.hp>0){left++;if(ship.kind===3)fire=true;}
       if(enemies.textContent!==String(left))enemies.textContent=left;
-      document.querySelectorAll('.ammo i').forEach((p,i)=>p.classList.toggle('ready',g.guns[i]?.cool<=0));
-      const warning=document.querySelector('#fire-alert');
-      if(warning)warning.hidden=!g.fleet.some(s=>s.kind===3&&s.hp>0);
-      const reload=document.querySelector('#reload');
-      const delay=Math.max(g.shootDelay,Math.min(...g.guns.map(gun=>gun.cool)));
+      let earliest=Infinity;
+      for(let i=0;i<g.guns.length;i++){
+        const cool=g.guns[i].cool;
+        earliest=Math.min(earliest,cool);
+        ammo[i]?.classList.toggle('ready',cool<=0);
+      }
+      if(warning && warning.hidden!==!fire)warning.hidden=!fire;
+      const delay=Math.max(g.shootDelay,earliest);
       const ru=document.documentElement.lang==='ru';
       const seconds=value=>value.toFixed(1).replace('.',ru?',':'.');
       const status=delay>0?reload.dataset.wait+' '+seconds(Math.ceil(delay*10)/10)+(ru?' с':' s'):reload.dataset.ready;
       if(status!==reload.textContent)reload.textContent=status;
       reload.classList.toggle('ready',delay<=0);
-      const flight=document.querySelector('#flight');
       const duration=aim&&g.canAim(aim.x,aim.y)?seconds(g.flight(aim.x,aim.y)):'—';
       if(flight.textContent!==duration)flight.textContent=duration;
     }
